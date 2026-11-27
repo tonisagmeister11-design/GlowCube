@@ -36,7 +36,7 @@ export const STANDARD = {
   mindestpreisStueck: 5.0, // kein Teil billiger als das (€)
   mengenrabatt: [{ ab: 5, rabatt: 0.10 }, { ab: 10, rabatt: 0.15 }, { ab: 25, rabatt: 0.20 }],
   versand: 4.9,
-  versandFreiAb: 60,
+  versandFreiAb: 0,       // 0 = Versand immer bezahlen; z. B. 60 = ab 60 € gratis
   maxMenge: 100,
   hinweisPreis: 'Endpreise inkl. aller Steuern, zzgl. Versand.',
   ueberweisung: { inhaber: '', iban: '', bic: '', bank: '' },
@@ -94,7 +94,7 @@ export function berechnePreis(stats, wahl, cfgRoh) {
   const druck = r2(stueck * menge * (1 - rabatt));
   const bearbeitung = r2(cfg.bearbeitungAuftrag);
   const zwischensumme = r2(druck + bearbeitung);
-  const versand = zwischensumme >= cfg.versandFreiAb ? 0 : r2(cfg.versand);
+  const versand = cfg.versandFreiAb > 0 && zwischensumme >= cfg.versandFreiAb ? 0 : r2(cfg.versand);
   const gesamt = r2(zwischensumme + versand);
   const kosten = r2((kostenFilament + kostenMaschine + cfg.grundpreisStueck) * menge);
 

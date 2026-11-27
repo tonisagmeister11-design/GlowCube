@@ -226,7 +226,7 @@ function preisHtml(p) {
     <div class="z"><span>Filament</span><span>${p.grammGesamt.toLocaleString('de-AT', { maximumFractionDigits: 0 })} g · ca. ${zeit} Druckzeit</span></div>
     <div class="z"><span>Druck ${p.menge} × ${euro(p.stueckpreis)}${p.rabatt ? ` (−${Math.round(p.rabatt * 100)} % Mengenrabatt)` : ''}</span><span>${euro(p.druck)}</span></div>
     <div class="z"><span>Bearbeitung & Verpackung</span><span>${euro(p.bearbeitung)}</span></div>
-    <div class="z"><span>Versand${p.versand === 0 ? ' (gratis ab ' + euro(cfg.versandFreiAb) + ')' : ''}</span><span>${p.versand ? euro(p.versand) : 'gratis'}</span></div>
+    <div class="z"><span>Versand${p.versand === 0 && cfg.versandFreiAb > 0 ? ' (gratis ab ' + euro(cfg.versandFreiAb) + ')' : ' (Österreichische Post)'}</span><span>${p.versand ? euro(p.versand) : 'gratis'}</span></div>
     <div class="gesamt"><span>Gesamt</span><b>${euro(p.gesamt)}</b></div>`;
 }
 
