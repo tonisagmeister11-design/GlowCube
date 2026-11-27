@@ -7,7 +7,7 @@ export const STANDARD = {
   materialien: {
     PLA: { name: 'PLA', text: 'Standard, matt, für fast alles', preisKg: 22, dichte: 1.24, aktiv: true },
     PETG: { name: 'PETG', text: 'Robust, wetter- & spülwasserfest', preisKg: 24, dichte: 1.27, aktiv: true },
-    SILK: { name: 'PLA Silk', text: 'Seidenglanz, ideal für Deko', preisKg: 28, dichte: 1.24, aktiv: true },
+    SILK: { name: 'PLA Silk', text: 'Seidenglanz, ideal für Deko', preisKg: 28, dichte: 1.24, aktiv: false },
     TPU: { name: 'TPU', text: 'Flexibel, gummiartig', preisKg: 38, dichte: 1.21, aktiv: false },
   },
   farben: [
