@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
-import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
+import { unzipSync, strFromU8 } from 'three/addons/libs/fflate.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export const ENDUNGEN = ['stl', '3mf', 'obj'];
@@ -17,7 +17,7 @@ export function parse(buffer, ext) {
   let objekt;
   if (ext === 'stl') objekt = new THREE.Mesh(new STLLoader().parse(buffer));
   else if (ext === 'obj') objekt = new OBJLoader().parse(new TextDecoder().decode(buffer));
-  else if (ext === '3mf') objekt = new ThreeMFLoader().parse(buffer);
+  else if (ext === '3mf') return lies3mf(buffer);
   else throw new Error('Dateiformat nicht unterstützt. Erlaubt: STL, 3MF, OBJ');
 
   objekt.updateMatrixWorld(true);
@@ -32,6 +32,75 @@ export function parse(buffer, ext) {
   if (!n) throw new Error('In der Datei wurde kein 3D-Körper gefunden.');
   const pos = new Float32Array(n);
   let o = 0;
+  for (const t of teile) { pos.set(t, o); o += t.length; }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return geo;
+}
+
+// ---------- 3MF (auch Bambu Studio / MakerWorld / PrusaSlicer-Projekte) ----------
+// Bambu legt die Meshes in 3D/Objects/*.model ab und verweist per p:path darauf – das kann der Standard-Loader nicht.
+function lies3mf(buffer) {
+  let zip;
+  try { zip = unzipSync(new Uint8Array(buffer)); } catch { throw new Error('Die 3MF-Datei ist beschädigt oder kein gültiges ZIP.'); }
+  const dateien = {};
+  for (const [name, daten] of Object.entries(zip)) {
+    if (!/\.model$/i.test(name)) continue;
+    const doc = new DOMParser().parseFromString(strFromU8(daten), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) continue;
+    dateien['/' + name.replace(/^\/+/, '')] = doc;
+  }
+  const hauptName = Object.keys(dateien).find((n) => /^\/3D\/3dmodel\.model$/i.test(n)) || Object.keys(dateien)[0];
+  if (!hauptName) throw new Error('In der 3MF-Datei wurde kein Modell gefunden.');
+  const kinder = (el, tag) => [...el.childNodes].filter((n) => n.nodeType === 1 && n.localName === tag);
+  const pfadAttr = (el) => el.getAttribute('p:path') || el.getAttributeNS('http://schemas.microsoft.com/3dmanufacturing/production/2015/06', 'path');
+  // 3MF-Matrix "m00 m01 m02 m10 m11 m12 m20 m21 m22 m30 m31 m32" (Zeilenvektor) -> THREE.Matrix4
+  const matrix = (t) => {
+    const m = new THREE.Matrix4();
+    if (!t) return m;
+    const a = t.trim().split(/\s+/).map(Number);
+    if (a.length !== 12 || a.some((x) => !isFinite(x))) return m;
+    return m.set(a[0], a[3], a[6], a[9], a[1], a[4], a[7], a[10], a[2], a[5], a[8], a[11], 0, 0, 0, 1);
+  };
+  const objekte = (datei) => {
+    const doc = dateien[datei]; if (!doc) return {};
+    if (!doc._obj) { doc._obj = {}; for (const o of doc.getElementsByTagName('*')) if (o.localName === 'object') doc._obj[o.getAttribute('id')] = o; }
+    return doc._obj;
+  };
+  const teile = [];
+  const v = new THREE.Vector3();
+  function sammle(datei, id, m, tiefe) {
+    if (tiefe > 16) return;
+    const o = objekte(datei)[id]; if (!o) return;
+    const mesh = kinder(o, 'mesh')[0];
+    if (mesh) {
+      const vs = kinder(mesh, 'vertices')[0], ts = kinder(mesh, 'triangles')[0];
+      if (!vs || !ts) return;
+      const vert = kinder(vs, 'vertex').map((e) => [+e.getAttribute('x'), +e.getAttribute('y'), +e.getAttribute('z')]);
+      const tri = kinder(ts, 'triangle');
+      const arr = new Float32Array(tri.length * 9);
+      let i = 0;
+      for (const t of tri) for (const k of ['v1', 'v2', 'v3']) {
+        const p = vert[+t.getAttribute(k)]; if (!p) { i += 3; continue; }
+        v.set(p[0], p[1], p[2]).applyMatrix4(m); arr[i++] = v.x; arr[i++] = v.y; arr[i++] = v.z;
+      }
+      teile.push(arr);
+    }
+    const comps = kinder(o, 'components')[0];
+    if (comps) for (const c of kinder(comps, 'component')) {
+      const ziel = pfadAttr(c) || datei;
+      sammle(dateien[ziel] ? ziel : datei, c.getAttribute('objectid'), m.clone().multiply(matrix(c.getAttribute('transform'))), tiefe + 1);
+    }
+  }
+  const haupt = dateien[hauptName];
+  const build = [...haupt.getElementsByTagName('*')].find((e) => e.localName === 'build');
+  const items = build ? kinder(build, 'item').filter((it) => it.getAttribute('printable') !== '0') : [];
+  if (items.length) for (const it of items) sammle(pfadAttr(it) || hauptName, it.getAttribute('objectid'), matrix(it.getAttribute('transform')), 0);
+  else for (const id of Object.keys(objekte(hauptName))) sammle(hauptName, id, new THREE.Matrix4(), 0);
+
+  const n = teile.reduce((a, t) => a + t.length, 0);
+  if (!n) throw new Error('In der 3MF-Datei wurde kein 3D-Körper gefunden.');
+  const pos = new Float32Array(n); let o = 0;
   for (const t of teile) { pos.set(t, o); o += t.length; }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

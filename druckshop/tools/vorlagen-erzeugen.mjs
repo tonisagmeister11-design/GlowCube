@@ -75,15 +75,15 @@ const vorlagen = [
   ['christbaumkugel', 'Christbaumkugel', 'Kugel Ø 70 mm mit Aufhängeöse.', () =>
     lathe([...Array.from({ length: 25 }, (_, i) => { const a = -Math.PI / 2 + (i / 24) * Math.PI * 0.94; return [Math.cos(a) * 35, 35 + Math.sin(a) * 35]; }),
       [7, 70], [7, 76], [0, 76]], 96)],
-  ['zahnrad', 'Zahnrad 24 Z', 'Stirnrad, Modul 2, 24 Zähne, Bohrung 8 mm.', () => zahnrad(24, 2, 8, 4)],
+  ['zahnrad', 'Zahnrad 24 Z', 'Stirnrad, Modul 2, 24 Zähne, Bohrung 8 mm.', () => flach(zahnrad(24, 2, 8, 4))],
   ['stern-anhaenger', 'Schlüsselanhänger Stern', 'Stern mit Loch für den Schlüsselring.', () =>
-    extrude(stern(5, 25, 11, [0, 17, 2.5]), 4)],
+    flach(extrude(stern(5, 25, 11, [0, 17, 2.5]), 4))],
   ['herz-anhaenger', 'Herz-Anhänger', 'Herz, 40 mm, mit Öse.', () => {
     const s = new THREE.Shape();
     s.moveTo(0, -18); s.bezierCurveTo(-6, -12, -22, -4, -20, 6); s.bezierCurveTo(-18, 16, -4, 18, 0, 9);
     s.bezierCurveTo(4, 18, 18, 16, 20, 6); s.bezierCurveTo(22, -4, 6, -12, 0, -18);
     s.holes.push(new THREE.Path().absarc(-9, 6, 2.5, 0, Math.PI * 2, true));
-    return extrude(s, 4);
+    return flach(extrude(s, 4));
   }],
   ['handystaender', 'Handyständer', 'Stabiler Ständer, passt für alle Smartphones.', () => {
     const s = new THREE.Shape();
@@ -98,7 +98,7 @@ const vorlagen = [
       s.holes.push(new THREE.Path().absarc(0, 1.5, 3.2, 0, Math.PI * 2, true));
       geos.push(extrude(s, 10).translate(i * 20 - 40, 0, 0));
     }
-    return merge(geos);
+    return flach(merge(geos));
   }],
   ['wandhaken', 'Wandhaken', 'Haken für Jacken oder Taschen, zum Anschrauben.', () => {
     const s = new THREE.Shape();
@@ -122,10 +122,13 @@ const vorlagen = [
     const s = rundrechteck(150, 60, 10);
     s.holes.push(new THREE.Path().absarc(-62, 0, 2.5, 0, Math.PI * 2, true));
     s.holes.push(new THREE.Path().absarc(62, 0, 2.5, 0, Math.PI * 2, true));
-    return extrude(s, 4);
+    return flach(extrude(s, 4));
   }],
   ['dodekaeder', 'Briefbeschwerer', 'Massiver Dodekaeder, 60 mm.', () => new THREE.DodecahedronGeometry(30, 0)],
 ];
+
+// flache Teile (in XY gezeichnet) auf die Druckplatte legen
+const flach = (g) => g.rotateX(-Math.PI / 2);
 
 function merge(geos) {
   const all = geos.map((g) => g.toNonIndexed());
