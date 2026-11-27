@@ -40,6 +40,7 @@ export const STANDARD = {
   maxMenge: 100,
   hinweisPreis: 'Endpreise inkl. aller Steuern, zzgl. Versand.',
   ueberweisung: { inhaber: '', iban: '', bic: '', bank: '' },
+  push: { thema: '' }, // ntfy.sh-Thema für Handy-Benachrichtigungen
 };
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -47,7 +48,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 // Einstellungen aus dem Dashboard über den Standard legen (fehlende Felder bleiben Standard)
 export function mitStandard(cfg) {
   const c = { ...STANDARD, ...(cfg || {}) };
-  for (const k of ['materialien', 'festigkeit', 'qualitaet', 'ueberweisung']) c[k] = { ...STANDARD[k], ...((cfg || {})[k] || {}) };
+  for (const k of ['materialien', 'festigkeit', 'qualitaet', 'ueberweisung', 'push']) c[k] = { ...STANDARD[k], ...((cfg || {})[k] || {}) };
   return c;
 }
 

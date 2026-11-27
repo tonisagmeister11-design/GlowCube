@@ -73,11 +73,32 @@ async function speichereBestellung(env, b) {
   const meta = { nr: b.nr, st: b.status, sum: b.preis.gesamt, at: b.erstellt, k: (b.kunde.name || '').slice(0, 60), m: (b.modell.name || '').slice(0, 80) };
   await env.DATA.put('order:' + b.id, JSON.stringify(b), { metadata: meta });
 }
-async function alsBezahlt(env, b, wie, ref) {
+// ---------- Push aufs Handy (ntfy.sh – gratis App, kein Konto nötig) ----------
+function kurztext(b) {
+  const w = b.wahl, p = b.preis, a = w.anzeige || {}, z = (x) => String(x).replace('.', ',');
+  return `${p.menge} × ${(a.material || w.material).split(' – ')[0]} ${w.farbe} · ${z(p.masse.x)} × ${z(p.masse.y)} × ${z(p.masse.z)} mm (${z(Math.round((w.prozent ?? w.skalierung * 100) * 10) / 10)} %)` +
+    `\n${(a.festigkeit || w.festigkeit).split(' – ')[0]} (${a.infill ?? '?'} %) · ${(a.qualitaet || w.qualitaet).split(' – ')[0]}` +
+    `\nModell: ${b.modell.name}\n${b.kunde.name}, ${b.kunde.ort} · ${p.gesamt.toFixed(2).replace('.', ',')} €` + (b.hinweis ? `\nAnmerkung: ${b.hinweis.slice(0, 200)}` : '');
+}
+async function push(cfg, titel, text, click, tags = ['printer']) {
+  const thema = cfg.push?.thema;
+  if (!thema) return false;
+  try {
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ topic: thema, title: titel, message: text, tags, priority: 4, click }) });
+    return r.ok;
+  } catch { return false; }
+}
+async function melde(env, cfg, b, origin, titel) {
+  return push(cfg || (await config(env)), `${titel}: ${b.nr}`, kurztext(b), `${origin}/admin.html#auftrag=${b.id}`, titel.startsWith('Bezahlt') ? ['moneybag', 'printer'] : ['package']);
+}
+
+async function alsBezahlt(env, b, wie, ref, origin) {
   if (b.status !== 'offen') return b;
   b.status = 'bezahlt'; b.bezahlt = new Date().toISOString(); b.zahlung = { ...b.zahlung, art: wie, ref };
   b.verlauf.push({ at: b.bezahlt, text: 'Zahlung eingegangen (' + wie + ')' });
   await speichereBestellung(env, b);
+  if (origin) await melde(env, null, b, origin, 'Bezahlt – bitte drucken');
   return b;
 }
 function oeffentlich(b) {
@@ -118,9 +139,19 @@ async function bestellen(req, env, url) {
       material: String(d.wahl?.material), farbe: farbe.name, farbeHex: farbe.hex,
       festigkeit: String(d.wahl?.festigkeit || 'standard'), qualitaet: String(d.wahl?.qualitaet || 'normal'),
       skalierung: Math.min(100, Math.max(0.001, Number(d.wahl?.skalierung) || 1)), menge: d.wahl?.menge,
+      einheit: [1, 10, 25.4, 1000].includes(Number(d.wahl?.einheit)) ? Number(d.wahl.einheit) : 1,
     };
+    wahl.prozent = Math.round((wahl.skalierung / wahl.einheit) * 100000) / 1000;
     const preis = berechnePreis(stats, wahl, cfg);
     wahl.menge = preis.menge;
+    // Genau die Texte festhalten, die der Kunde gesehen hat (auch wenn du später Einstellungen änderst)
+    const mat = cfg.materialien[wahl.material], fest = cfg.festigkeit[wahl.festigkeit] || cfg.festigkeit.standard, qual = cfg.qualitaet[wahl.qualitaet] || cfg.qualitaet.normal;
+    wahl.anzeige = {
+      material: `${mat.name} – ${mat.text}`, farbe: farbe.name,
+      festigkeit: `${fest.name} – ${fest.text}`, infill: Math.round(fest.infill * 100),
+      qualitaet: `${qual.name} – ${qual.text}`, schicht: wahl.qualitaet === 'fein' ? 0.12 : 0.2,
+      einheit: { 1: 'mm', 10: 'cm', 25.4: 'Zoll', 1000: 'm' }[wahl.einheit],
+    };
     const kunde = pruefeKunde(d.kunde);
     if (!d.agb) throw new Error('Bitte AGB und Widerrufsbelehrung bestätigen.');
 
@@ -159,6 +190,7 @@ async function bestellen(req, env, url) {
       weiter = sess.url;
     }
     await speichereBestellung(env, b);
+    if (b.zahlung.art === 'ueberweisung') await melde(env, cfg, b, url.origin, 'Neue Bestellung (Überweisung offen)');
     return json({ ok: true, weiter, nr: b.nr });
   } catch (e) {
     return fehler(e.message || 'Bestellung fehlgeschlagen');
@@ -234,6 +266,10 @@ async function admin(req, env, url, pfad) {
   }
   if (m && req.method === 'DELETE') { await env.DATA.delete('order:' + m[1]); return json({ ok: true }); }
 
+  if (pfad === '/api/admin/push-test' && req.method === 'POST') {
+    const ok = await push(await config(env), 'Layerwerk: Test', 'Benachrichtigungen funktionieren! So sieht eine neue Bestellung aus.', url.origin + '/admin.html', ['white_check_mark']);
+    return ok ? json({ ok }) : fehler('Senden fehlgeschlagen – ist ein Thema eingetragen und gespeichert?');
+  }
   if (pfad === '/api/admin/uploads') {
     const keys = await liste(env, 'up:', 1000);
     return json({ uploads: keys.map((k) => ({ id: k.name.slice(3), ...k.metadata, ablauf: k.expiration ? k.expiration * 1000 : null })) });
@@ -276,7 +312,7 @@ export default {
     const url = new URL(req.url), pfad = url.pathname;
     try {
       if (pfad === '/api/einstellungen') {
-        const { ueberweisung, ...cfg } = await config(env); // Bankdaten erst nach der Bestellung zeigen
+        const { ueberweisung, push: _p, ...cfg } = await config(env); // Bankdaten/Push-Thema nicht öffentlich
         return json({ ...cfg, zahlung: env.STRIPE_SECRET_KEY ? 'stripe' : 'ueberweisung' });
       }
       if (pfad === '/api/upload' && req.method === 'POST') return await hochladen(req, env);
@@ -288,7 +324,7 @@ export default {
         if (!b || !gleich(url.searchParams.get('z') || '', b.zugang)) return fehler('Bestellung nicht gefunden', 404);
         if (b.status === 'offen' && b.zahlung?.session && env.STRIPE_SECRET_KEY) {
           const s = await stripe(env, 'checkout/sessions/' + b.zahlung.session).catch(() => null);
-          if (s?.payment_status === 'paid') b = await alsBezahlt(env, b, 'stripe', s.payment_intent);
+          if (s?.payment_status === 'paid') b = await alsBezahlt(env, b, 'stripe', s.payment_intent, url.origin);
         }
         const cfg = await config(env);
         return json({ ...oeffentlich(b), ueberweisung: b.zahlung?.art === 'ueberweisung' ? cfg.ueberweisung : null });
@@ -300,7 +336,7 @@ export default {
         const ev = JSON.parse(body);
         if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
           const s = ev.data.object, b = await ladeBestellung(env, s.metadata?.bestellung || s.client_reference_id);
-          if (b && s.payment_status === 'paid') await alsBezahlt(env, b, 'stripe', s.payment_intent);
+          if (b && s.payment_status === 'paid') await alsBezahlt(env, b, 'stripe', s.payment_intent, url.origin);
         }
         return json({ ok: true });
       }

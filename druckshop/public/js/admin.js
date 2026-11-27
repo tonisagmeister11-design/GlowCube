@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { parse, vermessen, Viewer, endung } from './modell.js';
 import { mitStandard, berechnePreis, euro, STANDARD } from './preis.js';
 
@@ -33,6 +35,8 @@ async function start() {
   try {
     cfg = mitStandard(await (await api('einstellungen')).json());
     await ladeAuftraege();
+    const m = location.hash.match(/^#auftrag=([\w-]+)/), b = m && bestellungen.find((x) => x.id === m[1]);
+    if (b) { history.replaceState(null, '', location.pathname); oeffneAuftrag(b); }
   } catch (e) { if (token) toast(e.message, true); }
 }
 
@@ -99,29 +103,55 @@ function viewerIn(container) {
 
 async function oeffneAuftrag(b) {
   const w = b.wahl, p = b.preis, k = b.kunde, mat = cfg.materialien[w.material];
-  const infill = Math.round((cfg.festigkeit[w.festigkeit]?.infill || 0) * 100), schicht = w.qualitaet === 'fein' ? '0,12' : '0,20';
-  const dateiname = `${b.nr}_${(b.modell.name || 'modell').replace(/[^\w-]+/g, '_')}_${w.material}_${w.farbe}_${Math.round(w.skalierung * 1000) / 10}pct_x${p.menge}`;
+  // Was der Kunde gesehen hat – bei alten Aufträgen aus den aktuellen Einstellungen rekonstruiert
+  const a = w.anzeige || {
+    material: `${mat?.name || w.material} – ${mat?.text || ''}`, farbe: w.farbe,
+    festigkeit: `${cfg.festigkeit[w.festigkeit]?.name} – ${cfg.festigkeit[w.festigkeit]?.text}`, infill: Math.round((cfg.festigkeit[w.festigkeit]?.infill || 0) * 100),
+    qualitaet: `${cfg.qualitaet[w.qualitaet]?.name} – ${cfg.qualitaet[w.qualitaet]?.text}`, schicht: w.qualitaet === 'fein' ? 0.12 : 0.2, einheit: 'mm',
+  };
+  const zahl = (x, d = 1) => Number(x).toLocaleString('de-AT', { maximumFractionDigits: d });
+  const prozentKunde = w.prozent ?? w.skalierung * 100, slicerProzent = w.skalierung * 100;
+  const st = b.stats, orig = `${zahl(st.x)} × ${zahl(st.y)} × ${zahl(st.z)} mm`;
+  const cm = (v) => zahl(v / 10, 1);
+  const basis = `${b.nr}_${(b.modell.name || 'modell').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '_')}`;
   $('#detail-inhalt').innerHTML = `
     <div class="zeile" style="justify-content:space-between;margin-bottom:14px;flex-wrap:wrap">
-      <div><h2 style="font-size:1.4rem;margin:0">${esc(b.nr)} <span class="st st-${b.status}">${STATUS[b.status]}</span></h2><span class="klein-grau">${datum(b.erstellt)} · ${esc(b.modell.name)}</span></div>
+      <div><h2 style="font-size:1.4rem;margin:0">${esc(b.nr)} <span class="st st-${b.status}">${STATUS[b.status]}</span></h2><span class="klein-grau">${datum(b.erstellt)} · ${b.modell.typ === 'vorlage' ? 'Vorlage' : 'Eigener Upload'}: ${esc(b.modell.name)}</span></div>
       <button class="knopf zweit klein" id="d-zu">Schließen</button>
     </div>
     <div class="detail">
       <div>
-        <div class="mini-viewer" id="d-viewer"><div class="viewer-ober"><span class="chip">Druckfarbe: <b>${esc(w.farbe)}</b></span><span class="chip" id="d-lade">lädt …</span></div></div>
+        <div class="mini-viewer" id="d-viewer"><div class="viewer-ober"><span class="chip">So hat er es gesehen: <b>${esc(w.farbe)}</b>, ${p.masse.x} × ${p.masse.y} × ${p.masse.z} mm</span><span class="chip" id="d-lade">lädt …</span></div></div>
         <div class="zeile" style="margin-top:10px;flex-wrap:wrap">
-          <button class="knopf klein" id="d-download">⬇ Datei herunterladen</button>
+          <button class="knopf klein" id="d-skaliert" disabled>⬇ Druckfertig (${p.masse.x} × ${p.masse.y} × ${p.masse.z} mm)</button>
+          <button class="knopf zweit klein" id="d-download" disabled>⬇ Originaldatei 1:1</button>
           <span class="klein-grau" id="d-pruef">Prüfung läuft …</span>
         </div>
-        <div class="kasten" style="margin-top:12px"><h4>Slicer-Einstellungen (Bambu Studio)</h4><div class="kv">
-          <span>Skalierung</span><span><b>${(w.skalierung * 100).toLocaleString('de-AT', { maximumFractionDigits: 2 })} %</b> → ${p.masse.x} × ${p.masse.y} × ${p.masse.z} mm</span>
-          <span>Material</span><span><b>${esc(mat?.name || w.material)}</b> · <span class="punkt" style="background:${esc(w.farbeHex)}"></span>${esc(w.farbe)}</span>
-          <span>Füllung</span><span><b>${infill} %</b> (${esc(cfg.festigkeit[w.festigkeit]?.name || w.festigkeit)})</span>
-          <span>Schichthöhe</span><span><b>${schicht} mm</b></span>
-          <span>Stückzahl</span><span><b>${p.menge}</b></span>
-          <span>Schätzung</span><span>${Math.round(p.grammGesamt)} g Filament · ${p.stundenGesamt.toLocaleString('de-AT')} h</span>
+
+        <div class="kasten" style="margin-top:12px"><h4>Das hat der Kunde gewählt</h4><div class="kv">
+          <span>Modell</span><span><b>${esc(b.modell.name)}</b>${b.modell.bytes ? ` <span class="klein-grau">(${groesse(b.modell.bytes)})</span>` : ''}</span>
+          <span>Größe</span><span><b>${zahl(prozentKunde)} %</b> → <b>${cm(p.masse.x)} × ${cm(p.masse.y)} × ${cm(p.masse.z)} cm</b> <span class="klein-grau">(B × T × H)</span></span>
+          <span>Einheit</span><span>${esc(a.einheit || 'mm')}${a.einheit && a.einheit !== 'mm' ? ' <span class="pruef-warn">– Kunde hat die Einheit umgestellt!</span>' : ''}</span>
+          <span>Material</span><span><b>${esc(a.material)}</b></span>
+          <span>Farbe</span><span><span class="punkt" style="background:${esc(w.farbeHex)}"></span><b>${esc(a.farbe)}</b></span>
+          <span>Festigkeit</span><span><b>${esc(a.festigkeit)}</b></span>
+          <span>Qualität</span><span><b>${esc(a.qualitaet)}</b></span>
+          <span>Anzahl</span><span><b>${p.menge} Stück</b></span>
+          <span>Preis</span><span><b>${euro(p.gesamt)}</b> <span class="klein-grau">(${p.menge} × ${euro(p.stueckpreis)}${p.rabatt ? `, −${Math.round(p.rabatt * 100)} % Rabatt` : ''} + ${euro(p.bearbeitung)} + Versand ${euro(p.versand)})</span></span>
+        </div>
+        ${b.hinweis ? `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(251,189,35,.1);border:1px solid rgba(251,189,35,.35)"><b style="color:var(--warn)">Anmerkung:</b> ${esc(b.hinweis)}</div>` : '<div class="klein-grau" style="margin-top:8px">Keine Anmerkung.</div>'}
+        </div>
+
+        <div class="kasten"><h4>So in Bambu Studio einstellen</h4><div class="kv">
+          <span>Datei</span><span>„Druckfertig“ laden → schon richtig groß, <b>nicht mehr skalieren</b></span>
+          <span>oder Original</span><span>Original laden → Skalierung <b>${zahl(slicerProzent, 2)} %</b> (gleichmäßig)</span>
+          <span>Originalmaße</span><span>${orig}</span>
+          <span>Filament</span><span><b>${esc((a.material || '').split(' – ')[0])} ${esc(w.farbe)}</b></span>
+          <span>Füllung</span><span><b>${a.infill} %</b></span>
+          <span>Schichthöhe</span><span><b>${String(a.schicht).replace('.', ',')} mm</b></span>
+          <span>Stück</span><span><b>${p.menge}×</b> auf die Platte (oder mehrere Durchgänge)</span>
+          <span>Schätzung</span><span>${Math.round(p.grammGesamt)} g · ${zahl(p.stundenGesamt)} h</span>
         </div></div>
-        ${b.hinweis ? `<div class="kasten"><h4>Anmerkung des Kunden</h4>${esc(b.hinweis)}</div>` : ''}
       </div>
       <div>
         <div class="kasten"><h4>Status</h4>
@@ -158,8 +188,17 @@ async function oeffneAuftrag(b) {
 
   try {
     const { buf, ext } = await modellDatei(b.modell);
-    $('#d-download').onclick = () => speichern(buf, dateiname + '.' + ext);
+    const dl = $('#d-download'); dl.disabled = false; dl.onclick = () => speichern(buf, `${basis}_ORIGINAL.${ext}`);
     const geo = parse(buf, ext), stats = vermessen(geo);
+    const sk = $('#d-skaliert'); sk.disabled = false;
+    sk.onclick = () => {
+      // auf die bestellte Größe skaliert, auf die Platte gestellt – direkt druckbar
+      const g = geo.clone(); g.scale(w.skalierung, w.skalierung, w.skalierung); g.computeBoundingBox();
+      const bb = g.boundingBox; g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z);
+      const data = new STLExporter().parse(new THREE.Mesh(g), { binary: true });
+      speichern(data.buffer, `${basis}_${w.material}_${w.farbe}_${Math.round(p.masse.x)}x${Math.round(p.masse.y)}x${Math.round(p.masse.z)}mm_${a.infill}pct_${String(a.schicht).replace('.', '')}mm_x${p.menge}.stl`);
+      g.dispose();
+    };
     const v = viewerIn($('#d-viewer')); v.zeige(geo); v.setFarbe(w.farbeHex); v.setSkalierung(w.skalierung, true);
     $('#d-lade').textContent = `${stats.dreiecke.toLocaleString('de-AT')} Dreiecke`;
     // Preis mit der echten Datei nachrechnen – erkennt manipulierte Angaben aus dem Browser
@@ -234,6 +273,11 @@ function zeigeEinstellungen() {
       <div class="panel"><h3>Überweisung (falls kein Stripe)</h3>
         ${['inhaber', 'iban', 'bic', 'bank'].map((f) => `<label>${{ inhaber: 'Kontoinhaber', iban: 'IBAN', bic: 'BIC', bank: 'Bank' }[f]}<input data-u="${f}" value="${esc(c.ueberweisung[f] || '')}"></label>`).join('')}
       </div>
+      <div class="panel"><h3>Bestellungen aufs Handy</h3>
+        <p class="klein-grau" style="margin-top:0">1. App <b>ntfy</b> installieren (gratis, App Store / Google Play).<br>2. Unten „Thema erzeugen“ und speichern.<br>3. In der App „+“ → genau dieses Thema abonnieren.<br>4. „Test senden“ – fertig. Bei jeder Bestellung kommt eine Nachricht mit allen Einstellungen; Antippen öffnet den Auftrag.</p>
+        <label>Geheimes Thema<input data-push="thema" value="${esc(c.push?.thema || '')}" placeholder="noch keins" autocapitalize="off" spellcheck="false"><small>Wer das Thema kennt, kann mitlesen – also nicht weitergeben.</small></label>
+        <div class="zeile"><button class="knopf zweit klein" id="e-push-neu">Thema erzeugen</button><button class="knopf zweit klein" id="e-push-test">Test senden</button></div>
+      </div>
       <div class="panel"><h3>Beispielpreise</h3><div id="e-beispiel" class="kv" style="font-size:.9rem"></div></div>
     </div>
     <div class="zeile" style="margin:18px 0 40px"><button class="knopf" id="e-speichern">Einstellungen speichern</button><button class="knopf zweit" id="e-standard">Auf Standard zurücksetzen</button></div>`;
@@ -254,6 +298,7 @@ function zeigeEinstellungen() {
     t.querySelectorAll('[data-k]').forEach((i) => (c[i.dataset.k] = i.type === 'number' ? Number(i.value) : i.value));
     t.querySelectorAll('[data-m]').forEach((r) => r.querySelectorAll('[data-f]').forEach((i) => (c.materialien[r.dataset.m][i.dataset.f] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? Number(i.value) : i.value)));
     t.querySelectorAll('[data-u]').forEach((i) => (c.ueberweisung[i.dataset.u] = i.value.trim()));
+    c.push = { thema: (t.querySelector('[data-push=thema]')?.value || '').trim().replace(/[^\w-]/g, '') };
   };
   const beispiel = () => {
     einlesen();
@@ -271,6 +316,13 @@ function zeigeEinstellungen() {
     einlesen();
     try { cfg = mitStandard(await (await api('einstellungen', { method: 'PUT', body: JSON.stringify(c) })).json()); toast('Gespeichert – gilt ab sofort im Shop'); }
     catch (e) { toast(e.message, true); }
+  };
+  $('#e-push-neu').onclick = () => {
+    const zz = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
+    t.querySelector('[data-push=thema]').value = 'layerwerk-' + zz; toast('Thema erzeugt – jetzt unten speichern');
+  };
+  $('#e-push-test').onclick = async () => {
+    try { await api('push-test', { method: 'POST' }); toast('Testnachricht gesendet – schau aufs Handy'); } catch (e) { toast(e.message, true); }
   };
   $('#e-standard').onclick = () => { if (confirm('Alle Preise auf Standard zurücksetzen?')) { cfg = mitStandard(STANDARD); zeigeEinstellungen(); } };
 }

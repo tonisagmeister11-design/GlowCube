@@ -266,7 +266,7 @@ form.addEventListener('submit', async (e) => {
   try {
     const r = await fetch('/api/bestellen', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ quelle: aktuell.quelle, name: aktuell.name, stats: aktuell.stats, wahl: { ...wahl, skalierung: skalierung() }, kunde, hinweis: f.hinweis, agb: !!f.agb }),
+      body: JSON.stringify({ quelle: aktuell.quelle, name: aktuell.name, stats: aktuell.stats, wahl: { ...wahl, skalierung: skalierung(), einheit, prozent }, kunde, hinweis: f.hinweis, agb: !!f.agb }),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.fehler || 'Bestellung fehlgeschlagen');
