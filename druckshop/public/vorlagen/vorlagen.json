@@ -1,0 +1,122 @@
+[
+  {
+    "id": "kalibrierwuerfel",
+    "name": "Kalibrierwürfel",
+    "text": "Der Klassiker: 20 mm Würfel zum Testen.",
+    "datei": "vorlagen/kalibrierwuerfel.stl"
+  },
+  {
+    "id": "vase-welle",
+    "name": "Vase „Welle“",
+    "text": "Schlanke Vase mit geschwungener Silhouette, 160 mm hoch.",
+    "datei": "vorlagen/vase-welle.stl"
+  },
+  {
+    "id": "blumentopf",
+    "name": "Blumentopf",
+    "text": "Konischer Topf für Kräuter und Sukkulenten, Ø 100 mm.",
+    "datei": "vorlagen/blumentopf.stl"
+  },
+  {
+    "id": "stifthalter",
+    "name": "Stifthalter Hexagon",
+    "text": "Sechseckiger Stiftebecher für den Schreibtisch.",
+    "datei": "vorlagen/stifthalter.stl"
+  },
+  {
+    "id": "schale",
+    "name": "Obstschale",
+    "text": "Flache, runde Schale, Ø 180 mm.",
+    "datei": "vorlagen/schale.stl"
+  },
+  {
+    "id": "untersetzer",
+    "name": "Untersetzer",
+    "text": "Runder Untersetzer mit Rand, Ø 95 mm.",
+    "datei": "vorlagen/untersetzer.stl"
+  },
+  {
+    "id": "teelicht",
+    "name": "Teelichthalter",
+    "text": "Hält ein Standard-Teelicht (Ø 39 mm).",
+    "datei": "vorlagen/teelicht.stl"
+  },
+  {
+    "id": "bauer",
+    "name": "Schachfigur Bauer",
+    "text": "Bauer im klassischen Staunton-Stil, 50 mm.",
+    "datei": "vorlagen/bauer.stl"
+  },
+  {
+    "id": "christbaumkugel",
+    "name": "Christbaumkugel",
+    "text": "Kugel Ø 70 mm mit Aufhängeöse.",
+    "datei": "vorlagen/christbaumkugel.stl"
+  },
+  {
+    "id": "zahnrad",
+    "name": "Zahnrad 24 Z",
+    "text": "Stirnrad, Modul 2, 24 Zähne, Bohrung 8 mm.",
+    "datei": "vorlagen/zahnrad.stl"
+  },
+  {
+    "id": "stern-anhaenger",
+    "name": "Schlüsselanhänger Stern",
+    "text": "Stern mit Loch für den Schlüsselring.",
+    "datei": "vorlagen/stern-anhaenger.stl"
+  },
+  {
+    "id": "herz-anhaenger",
+    "name": "Herz-Anhänger",
+    "text": "Herz, 40 mm, mit Öse.",
+    "datei": "vorlagen/herz-anhaenger.stl"
+  },
+  {
+    "id": "handystaender",
+    "name": "Handyständer",
+    "text": "Stabiler Ständer, passt für alle Smartphones.",
+    "datei": "vorlagen/handystaender.stl"
+  },
+  {
+    "id": "kabelclip",
+    "name": "Kabelclip (5er)",
+    "text": "Fünf Clips zum Aufkleben für Ladekabel.",
+    "datei": "vorlagen/kabelclip.stl"
+  },
+  {
+    "id": "wandhaken",
+    "name": "Wandhaken",
+    "text": "Haken für Jacken oder Taschen, zum Anschrauben.",
+    "datei": "vorlagen/wandhaken.stl"
+  },
+  {
+    "id": "knoten",
+    "name": "Skulptur „Knoten“",
+    "text": "Torusknoten als Deko-Objekt, 90 mm.",
+    "datei": "vorlagen/knoten.stl"
+  },
+  {
+    "id": "ikosaeder",
+    "name": "Ikosaeder-Deko",
+    "text": "Geometrischer Körper, 80 mm.",
+    "datei": "vorlagen/ikosaeder.stl"
+  },
+  {
+    "id": "spiralvase",
+    "name": "Spiralvase",
+    "text": "Verdrehte Sternvase – ideal im Vasenmodus.",
+    "datei": "vorlagen/spiralvase.stl"
+  },
+  {
+    "id": "tuerschild",
+    "name": "Türschild",
+    "text": "Abgerundete Platte 150 × 60 mm zum Beschriften.",
+    "datei": "vorlagen/tuerschild.stl"
+  },
+  {
+    "id": "dodekaeder",
+    "name": "Briefbeschwerer",
+    "text": "Massiver Dodekaeder, 60 mm.",
+    "datei": "vorlagen/dodekaeder.stl"
+  }
+]

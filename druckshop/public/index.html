@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlowCube – 3D-Druck auf Bestellung</title>
+<meta name="description" content="Lade dein 3D-Modell hoch (STL, 3MF, OBJ), sieh es dir in 3D an, erhalte sofort einen Preis und bekomme es gedruckt nach Hause geschickt.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g'%3E%3Cstop stop-color='%233ee0ff'/%3E%3Cstop offset='1' stop-color='%238b5cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='6' y='6' width='20' height='20' rx='5' transform='rotate(45 16 16)' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stil.css">
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }</script>
+</head>
+<body>
+<header class="kopf"><div class="wrap">
+  <a class="logo" href="/"><div class="wuerfel-mini"></div><span>Glow<b>Cube</b></span></a>
+  <nav class="haupt"><a href="#hochladen">Hochladen</a><a href="#vorlagen">Vorlagen</a><a href="#ablauf">So funktioniert’s</a></nav>
+  <a class="knopf klein" href="#hochladen">Modell drucken lassen</a>
+</div></header>
+
+<section class="hero" id="hochladen"><div class="wrap">
+  <div>
+    <h1>Dein 3D-Modell.<br><span>Gedruckt & geliefert.</span></h1>
+    <p class="lead">Lade deine Datei hoch, dreh sie im 3D-Viewer in alle Richtungen, wähle Material und Farbe – und du siehst sofort, was der Druck kostet. Wir drucken auf einem Bambu Lab P2S und schicken dir das Teil nach Hause.</p>
+    <div class="fakten"><div>Sofortpreis</div><div>Bis 25,6 × 25,6 × 25,6 cm</div><div>PLA, PETG & mehr</div><div>Versand nach Hause</div></div>
+  </div>
+  <label class="drop" id="drop">
+    <input type="file" id="datei" accept=".stl,.3mf,.obj">
+    <div class="icon">⬆</div>
+    <h3>Eigenes Modell hochladen</h3>
+    <p>Datei hierher ziehen oder klicken</p>
+    <span class="knopf">Datei auswählen</span>
+    <small>STL, 3MF oder OBJ · max. 25 MB · max. 256 mm je Seite</small>
+  </label>
+</div></section>
+
+<section class="block" id="konfigurator"><div class="wrap">
+  <div class="konfig">
+    <div class="viewer-box" id="viewer">
+      <div class="viewer-ober"><span class="chip" id="v-name">–</span><span class="chip" id="v-mass">–</span></div>
+      <div class="hinweis-drehen">Ziehen zum Drehen · Scrollen/Zwei Finger zum Zoomen</div>
+      <div class="viewer-unten">
+        <button id="v-auto" class="an">⟳ Automatisch drehen</button>
+        <button id="v-bauraum">▢ Druckraum zeigen</button>
+        <button id="v-reset">⌖ Zentrieren</button>
+      </div>
+    </div>
+    <div class="panel">
+      <span class="klein-grau" id="k-quelle">Dein Modell</span>
+      <h3 id="k-name">–</h3>
+      <div id="k-masstatus" class="status-mass ok"></div>
+
+      <div class="feld">
+        <label>Größe <span id="k-skala-wert">100 %</span></label>
+        <div class="zeile">
+          <input type="range" id="k-skala" min="10" max="400" value="100" step="1">
+          <select id="k-einheit" style="width:auto" title="In welcher Einheit wurde das Modell gezeichnet?">
+            <option value="1">mm</option><option value="10">cm</option><option value="25.4">Zoll</option><option value="1000">m</option>
+          </select>
+        </div>
+        <div class="zeile" style="margin-top:8px"><button class="knopf zweit klein" id="k-100">Originalgröße</button><button class="knopf zweit klein" id="k-max">Maximal groß</button></div>
+      </div>
+
+      <div class="feld"><div class="lab">Material</div><div class="optionen" id="k-material"></div></div>
+      <div class="feld"><div class="lab">Farbe <span id="k-farbe-name"></span></div><div class="farben" id="k-farben"></div></div>
+      <div class="feld"><div class="lab">Festigkeit</div><div class="optionen" id="k-festigkeit"></div></div>
+      <div class="feld"><div class="lab">Qualität</div><div class="optionen" id="k-qualitaet"></div></div>
+      <div class="feld"><div class="lab">Anzahl</div>
+        <div class="menge"><button id="k-minus" aria-label="weniger">−</button><input id="k-menge" type="number" min="1" value="1" inputmode="numeric"><button id="k-plus" aria-label="mehr">+</button></div>
+      </div>
+
+      <div class="preis" id="k-preis"></div>
+      <button class="knopf gross" id="k-bestellen">Bestellen & Drucken</button>
+      <p class="klein-grau" style="text-align:center;margin:10px 0 0" id="k-hinweis"></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="block" id="vorlagen"><div class="wrap">
+  <h2>Oder wähle eine Vorlage</h2>
+  <p class="unterzeile">Fertige Modelle, die wir sofort drucken können – Größe, Farbe und Material stellst du selbst ein.</p>
+  <div class="raster" id="raster"></div>
+</div></section>
+
+<section class="block" id="ablauf"><div class="wrap">
+  <h2>So funktioniert’s</h2>
+  <p class="unterzeile">In wenigen Minuten vom Modell zur Bestellung.</p>
+  <div class="schritte">
+    <div class="schritt"><h3>Hochladen</h3><p>Eigene STL-, 3MF- oder OBJ-Datei hochladen oder eine Vorlage wählen.</p></div>
+    <div class="schritt"><h3>Prüfen</h3><p>Im 3D-Viewer drehen und zoomen – passt alles? Größe, Material und Farbe einstellen.</p></div>
+    <div class="schritt"><h3>Bezahlen</h3><p>Der Preis richtet sich nach dem Filamentverbrauch. Sicher bezahlen, Lieferadresse angeben.</p></div>
+    <div class="schritt"><h3>Geliefert</h3><p>Wir drucken dein Teil, prüfen es und schicken es dir per Post.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>© <span id="jahr"></span> GlowCube 3D-Druck</span>
+  <span><a href="rechtliches.html#impressum">Impressum</a><a href="rechtliches.html#agb">AGB</a><a href="rechtliches.html#datenschutz">Datenschutz</a><a href="rechtliches.html#widerruf">Widerruf</a></span>
+</div></footer>
+
+<dialog id="kasse"><form method="dialog" id="kasse-form" novalidate>
+  <h2 style="font-size:1.5rem">Bestellung abschließen</h2>
+  <div class="zusammen"><img id="ks-bild" alt=""><div><b id="ks-name"></b><div class="klein-grau" id="ks-details"></div></div></div>
+  <div class="formular">
+    <label class="ganz">Vor- und Nachname<input name="name" autocomplete="name" required></label>
+    <label class="ganz">E-Mail (für Bestätigung & Sendungsnummer)<input name="email" type="email" autocomplete="email" required></label>
+    <label class="ganz">Straße und Hausnummer<input name="strasse" autocomplete="street-address" required></label>
+    <label>PLZ<input name="plz" autocomplete="postal-code" required></label>
+    <label>Ort<input name="ort" autocomplete="address-level2" required></label>
+    <label>Land<select name="land"><option>Österreich</option><option>Deutschland</option><option>Schweiz</option><option>Italien</option><option>Slowenien</option><option>Kroatien</option></select></label>
+    <label>Telefon (optional)<input name="telefon" type="tel" autocomplete="tel"></label>
+    <label class="ganz">Anmerkung zum Druck (optional)<textarea name="hinweis" rows="2" placeholder="z. B. Ausrichtung, Verwendungszweck …"></textarea></label>
+  </div>
+  <div class="preis" id="ks-preis"></div>
+  <label class="check"><input type="checkbox" name="agb"> <span>Ich akzeptiere die <a href="rechtliches.html#agb" target="_blank">AGB</a> und habe die <a href="rechtliches.html#datenschutz" target="_blank">Datenschutzerklärung</a> gelesen. Mir ist bekannt, dass bei nach meinen Vorgaben angefertigten Teilen kein Widerrufsrecht besteht.</span></label>
+  <p class="fehlertext" id="ks-fehler"></p>
+  <div class="zeile" style="margin-top:12px">
+    <button class="knopf zweit" value="abbrechen" formnovalidate>Zurück</button>
+    <button class="knopf" style="flex:1" id="ks-zahlen" type="submit" value="zahlen">Zahlungspflichtig bestellen</button>
+  </div>
+</form></dialog>
+
+<div id="lade"><div class="lade-inhalt">
+  <div class="szene"><div class="cube"><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+  <div id="lade-text">Modell wird geladen …</div>
+  <div class="balken"><div id="lade-balken"></div></div>
+  <div id="lade-sub"></div>
+</div></div>
+
+<script type="module" src="js/shop.js"></script>
+</body>
+</html>

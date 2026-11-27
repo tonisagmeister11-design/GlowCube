@@ -1,0 +1,11 @@
+{
+  "name": "glowcube-druck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "vorlagen": "cd tools && npm i && node vorlagen-erzeugen.mjs"
+  },
+  "devDependencies": { "wrangler": "^4.169.0" }
+}

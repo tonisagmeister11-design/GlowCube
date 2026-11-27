@@ -1,0 +1,25 @@
+name = "glowcube-druck"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+# Website (HTML, JS, Vorlagen) – alles unter /api/ beantwortet der Worker
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Speicher für Uploads, Bestellungen und Preis-Einstellungen
+[[kv_namespaces]]
+binding = "DATA"
+id = "KV_ID_EINTRAGEN"
+
+# Höchstens 10 Uploads pro Minute und IP
+[[ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "1101"
+simple = { limit = 10, period = 60 }
+
+# Geheimnisse (NICHT hier eintragen, sondern mit `npx wrangler secret put NAME`):
+#   ADMIN_PASSWORD         Passwort fürs Dashboard (/admin.html)
+#   STRIPE_SECRET_KEY      sk_live_... bzw. sk_test_...  (ohne: Bezahlung per Überweisung)
+#   STRIPE_WEBHOOK_SECRET  whsec_...  (optional, Zahlungen werden auch ohne erkannt)

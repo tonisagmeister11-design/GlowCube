@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bestellung – GlowCube</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stil.css">
+<style>
+  .karte { max-width: 640px; margin: 50px auto; }
+  .gross-icon { width: 72px; height: 72px; border-radius: 22px; display: grid; place-items: center; font-size: 34px; margin-bottom: 18px; background: rgba(54, 211, 153, .12); color: var(--gut); box-shadow: 0 0 30px rgba(54, 211, 153, .25); }
+  .gross-icon.warten { background: rgba(251, 189, 35, .12); color: var(--warn); box-shadow: 0 0 30px rgba(251, 189, 35, .2); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 18px 0; }
+  dt { color: var(--text3); } dd { margin: 0; }
+  .bank { background: var(--bg2); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; margin: 16px 0; }
+  .fortschritt { display: flex; gap: 6px; margin: 20px 0 6px; }
+  .fortschritt div { flex: 1; height: 6px; border-radius: 9px; background: var(--linie); }
+  .fortschritt div.an { background: linear-gradient(90deg, var(--glow), var(--glow2)); }
+  .stufen { display: flex; justify-content: space-between; font-size: .78rem; color: var(--text3); }
+</style>
+</head>
+<body>
+<header class="kopf"><div class="wrap"><a class="logo" href="/"><div class="wuerfel-mini"></div><span>Glow<b>Cube</b></span></a></div></header>
+<div class="wrap"><div class="panel karte" id="inhalt"><p>Bestellung wird geladen …</p></div></div>
+<script type="module">
+import { euro } from './js/preis.js';
+const q = new URLSearchParams(location.search), box = document.getElementById('inhalt');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const STUFEN = ['offen', 'bezahlt', 'im_druck', 'versendet', 'erledigt'];
+const TEXT = { offen: 'Warte auf Zahlung', bezahlt: 'Bezahlt – wird bald gedruckt', im_druck: 'Wird gerade gedruckt', versendet: 'Versendet', erledigt: 'Abgeschlossen', storniert: 'Storniert' };
+let versuche = 0;
+async function laden() {
+  const r = await fetch(`/api/bestellung/${encodeURIComponent(q.get('b'))}?z=${encodeURIComponent(q.get('z'))}`);
+  if (!r.ok) { box.innerHTML = '<h2>Bestellung nicht gefunden</h2><p>Bitte prüfe den Link aus deiner Bestätigung.</p>'; return; }
+  const b = await r.json(), bezahlt = b.status !== 'offen', i = STUFEN.indexOf(b.status);
+  const ueb = b.ueberweisung && b.status === 'offen';
+  box.innerHTML = `
+    <div class="gross-icon ${bezahlt ? '' : 'warten'}">${bezahlt ? '✓' : '⏳'}</div>
+    <h2>${bezahlt ? 'Danke für deine Bestellung!' : ueb ? 'Bestellung eingegangen!' : 'Zahlung wird bestätigt …'}</h2>
+    <p style="color:var(--text2)">${bezahlt ? 'Deine Zahlung ist eingegangen. Wir starten den Druck so bald wie möglich und schicken dir das Teil zu.' : ueb ? 'Bitte überweise den Betrag – sobald er eingegangen ist, starten wir den Druck.' : 'Das dauert meist nur wenige Sekunden.'}</p>
+    ${ueb ? `<div class="bank"><b>Überweisung</b><dl style="margin:8px 0 0">
+      <dt>Betrag</dt><dd><b>${euro(b.preis.gesamt)}</b></dd><dt>Verwendungszweck</dt><dd><b>${esc(b.nr)}</b></dd>
+      ${b.ueberweisung.inhaber ? `<dt>Empfänger</dt><dd>${esc(b.ueberweisung.inhaber)}</dd>` : ''}
+      ${b.ueberweisung.iban ? `<dt>IBAN</dt><dd>${esc(b.ueberweisung.iban)}</dd>` : '<dt>IBAN</dt><dd>wird dir per E-Mail mitgeteilt</dd>'}
+      ${b.ueberweisung.bic ? `<dt>BIC</dt><dd>${esc(b.ueberweisung.bic)}</dd>` : ''}</dl></div>` : ''}
+    <div class="fortschritt">${STUFEN.map((s, j) => `<div class="${j <= i ? 'an' : ''}"></div>`).join('')}</div>
+    <div class="stufen"><span>Bestellt</span><span>Bezahlt</span><span>Druck</span><span>Versand</span><span>Fertig</span></div>
+    <dl>
+      <dt>Bestellnummer</dt><dd><b>${esc(b.nr)}</b></dd>
+      <dt>Status</dt><dd>${TEXT[b.status] || b.status}</dd>
+      <dt>Modell</dt><dd>${esc(b.modell.name)}</dd>
+      <dt>Ausführung</dt><dd>${b.preis.menge} × ${esc(b.wahl.material)} ${esc(b.wahl.farbe)}, ${b.preis.masse.x} × ${b.preis.masse.y} × ${b.preis.masse.z} mm</dd>
+      <dt>Summe</dt><dd>${euro(b.preis.gesamt)}</dd>
+      ${b.sendung ? `<dt>Sendungsnummer</dt><dd>${esc(b.sendung)}</dd>` : ''}
+    </dl>
+    <p class="klein-grau">Speichere dir diese Seite als Lesezeichen – hier siehst du jederzeit den aktuellen Stand deiner Bestellung.</p>
+    <a class="knopf zweit" href="/">Weiteres Modell drucken</a>`;
+  if (!bezahlt && !ueb && versuche++ < 20) setTimeout(laden, 2500);
+}
+laden();
+</script>
+</body>
+</html>
