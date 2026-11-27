@@ -80,17 +80,35 @@ function kurztext(b) {
     `\n${(a.festigkeit || w.festigkeit).split(' – ')[0]} (${a.infill ?? '?'} %) · ${(a.qualitaet || w.qualitaet).split(' – ')[0]}` +
     `\nModell: ${b.modell.name}\n${b.kunde.name}, ${b.kunde.ort} · ${p.gesamt.toFixed(2).replace('.', ',')} €` + (b.hinweis ? `\nAnmerkung: ${b.hinweis.slice(0, 200)}` : '');
 }
-async function push(cfg, titel, text, click, tags = ['printer']) {
+async function push(cfg, titel, text, click, tags = ['printer'], extra = {}) {
   const thema = cfg.push?.thema;
   if (!thema) return false;
   try {
     const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ topic: thema, title: titel, message: text, tags, priority: 4, click }) });
+      body: JSON.stringify({ topic: thema, title: titel, message: text, tags, priority: 4, click, ...extra }) });
     return r.ok;
   } catch { return false; }
 }
+// Link zur druckfertigen Datei – funktioniert ohne Anmeldung, ist aber pro Auftrag signiert
+const druckToken = (env, id) => hmac(env.ADMIN_PASSWORD || 'x', 'druck:' + id);
+async function druckLink(env, origin, b) { return `${origin}/api/druck/${b.id}?t=${(await druckToken(env, b.id)).slice(0, 32)}`; }
 async function melde(env, cfg, b, origin, titel) {
-  return push(cfg || (await config(env)), `${titel}: ${b.nr}`, kurztext(b), `${origin}/admin.html#auftrag=${b.id}`, titel.startsWith('Bezahlt') ? ['moneybag', 'printer'] : ['package']);
+  const auftrag = `${origin}/admin.html#auftrag=${b.id}`, extra = { actions: [] };
+  let text = kurztext(b);
+  if (b.druckdatei) {
+    const link = await druckLink(env, origin, b);
+    extra.attach = link; extra.filename = b.druckdatei.name;
+    extra.actions.push({ action: 'view', label: 'Druckdatei laden', url: link });
+    const d = b.druckdatei;
+    text += d.platten > 1 ? `\nDruckdatei: ${d.proPlatte} Stück pro Platte – ${d.platten}× drucken` : `\nDruckdatei: alle ${b.preis.menge} Stück auf einer Platte`;
+  }
+  extra.actions.push({ action: 'view', label: 'Auftrag öffnen', url: auftrag });
+  return push(cfg || (await config(env)), `${titel}: ${b.nr}`, text, auftrag, titel.startsWith('Bezahlt') ? ['moneybag', 'printer'] : ['package'], extra);
+}
+function dateinameDruck(b) {
+  const w = b.wahl, p = b.preis, a = w.anzeige || {};
+  const sauber = (x) => String(x || '').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '_').slice(0, 40);
+  return `${b.nr}_${sauber(b.modell.name)}_${w.material}_${sauber(w.farbe)}_${Math.round(p.masse.x)}x${Math.round(p.masse.y)}x${Math.round(p.masse.z)}mm_${a.infill ?? ''}pct_${String(a.schicht ?? '').replace('.', '')}mm_x${p.menge}.stl`;
 }
 
 async function alsBezahlt(env, b, wie, ref, origin) {
@@ -190,8 +208,7 @@ async function bestellen(req, env, url) {
       weiter = sess.url;
     }
     await speichereBestellung(env, b);
-    if (b.zahlung.art === 'ueberweisung') await melde(env, cfg, b, url.origin, 'Neue Bestellung (Überweisung offen)');
-    return json({ ok: true, weiter, nr: b.nr });
+    return json({ ok: true, weiter, nr: b.nr, id: b.id, zugang: b.zugang });
   } catch (e) {
     return fehler(e.message || 'Bestellung fehlgeschlagen');
   }
@@ -246,7 +263,9 @@ async function admin(req, env, url, pfad) {
   if (pfad === '/api/admin/bestellungen') {
     const keys = await liste(env, 'order:', 500);
     const alle = await Promise.all(keys.map((k) => env.DATA.get(k.name, 'json')));
-    return json({ bestellungen: alle.filter(Boolean), zahlung: env.STRIPE_SECRET_KEY ? 'stripe' : 'ueberweisung' });
+    const auftraege = alle.filter(Boolean);
+    for (const b of auftraege) if (b.druckdatei) b.druckLink = await druckLink(env, url.origin, b);
+    return json({ bestellungen: auftraege, zahlung: env.STRIPE_SECRET_KEY ? 'stripe' : 'ueberweisung' });
   }
   let m = pfad.match(/^\/api\/admin\/bestellung\/([\w-]+)$/);
   if (m && req.method === 'PATCH') {
@@ -264,7 +283,7 @@ async function admin(req, env, url, pfad) {
     await speichereBestellung(env, b);
     return json(b);
   }
-  if (m && req.method === 'DELETE') { await env.DATA.delete('order:' + m[1]); return json({ ok: true }); }
+  if (m && req.method === 'DELETE') { await env.DATA.delete('order:' + m[1]); await env.DATA.delete('print:' + m[1]); return json({ ok: true }); }
 
   if (pfad === '/api/admin/push-test' && req.method === 'POST') {
     const ok = await push(await config(env), 'Layerwerk: Test', 'Benachrichtigungen funktionieren! So sieht eine neue Bestellung aus.', url.origin + '/admin.html', ['white_check_mark']);
@@ -328,6 +347,32 @@ export default {
         }
         const cfg = await config(env);
         return json({ ...oeffentlich(b), ueberweisung: b.zahlung?.art === 'ueberweisung' ? cfg.ueberweisung : null });
+      }
+
+      m = pfad.match(/^\/api\/druckdatei\/([\w-]+)$/);
+      if (m && req.method === 'POST') {
+        const b = await ladeBestellung(env, m[1]);
+        if (!b || !gleich(url.searchParams.get('z') || '', b.zugang)) return fehler('Bestellung nicht gefunden', 404);
+        if (b.druckdatei || b.druckdateiFertig) return json({ ok: true });
+        const buf = await req.arrayBuffer();
+        const n = buf.byteLength >= 84 ? new DataView(buf).getUint32(80, true) : 0;
+        if (buf.byteLength > 0 && buf.byteLength <= MAX_BYTES && buf.byteLength === 84 + 50 * n) {
+          const name = dateinameDruck(b);
+          await env.DATA.put('print:' + b.id, buf, { metadata: { name } });
+          b.druckdatei = { name, bytes: buf.byteLength, proPlatte: Number(req.headers.get('x-pro-platte')) || 1, platten: Number(req.headers.get('x-platten')) || 1 };
+          b.verlauf.push({ at: new Date().toISOString(), text: 'Druckfertige Datei erstellt' });
+        }
+        b.druckdateiFertig = true;
+        await speichereBestellung(env, b);
+        if (b.zahlung.art === 'ueberweisung') await melde(env, null, b, url.origin, 'Neue Bestellung (Überweisung offen)');
+        return json({ ok: true });
+      }
+      m = pfad.match(/^\/api\/druck\/([\w-]+)$/);
+      if (m && req.method === 'GET') {
+        if (!gleich(url.searchParams.get('t') || '', (await druckToken(env, m[1])).slice(0, 32))) return fehler('Link ungültig', 403);
+        const f = await env.DATA.getWithMetadata('print:' + m[1], 'arrayBuffer');
+        if (!f.value) return new Response('Keine druckfertige Datei vorhanden – im Dashboard „Druckfertig“ verwenden.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+        return new Response(f.value, { headers: { 'content-type': 'model/stl', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.metadata?.name || m[1] + '.stl')}` } });
       }
 
       if (pfad === '/api/stripe-webhook' && req.method === 'POST') {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { parse, vermessen, Viewer, endung } from './modell.js';
+import { parse, vermessen, Viewer, endung, druckfertig } from './modell.js';
 import { mitStandard, berechnePreis, euro, STANDARD } from './preis.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -123,7 +123,7 @@ async function oeffneAuftrag(b) {
       <div>
         <div class="mini-viewer" id="d-viewer"><div class="viewer-ober"><span class="chip">So hat er es gesehen: <b>${esc(w.farbe)}</b>, ${p.masse.x} × ${p.masse.y} × ${p.masse.z} mm</span><span class="chip" id="d-lade">lädt …</span></div></div>
         <div class="zeile" style="margin-top:10px;flex-wrap:wrap">
-          <button class="knopf klein" id="d-skaliert" disabled>⬇ Druckfertig (${p.masse.x} × ${p.masse.y} × ${p.masse.z} mm)</button>
+          <button class="knopf klein" id="d-skaliert" disabled>⬇ Druckfertig (${p.masse.x} × ${p.masse.y} × ${p.masse.z} mm${p.menge > 1 ? `, ${p.menge} Stück` : ''})</button>
           <button class="knopf zweit klein" id="d-download" disabled>⬇ Originaldatei 1:1</button>
           <span class="klein-grau" id="d-pruef">Prüfung läuft …</span>
         </div>
@@ -143,7 +143,7 @@ async function oeffneAuftrag(b) {
         </div>
 
         <div class="kasten"><h4>So in Bambu Studio einstellen</h4><div class="kv">
-          <span>Datei</span><span>„Druckfertig“ laden → schon richtig groß, <b>nicht mehr skalieren</b></span>
+          <span>Datei</span><span>„Druckfertig“ laden → schon richtig groß${p.menge > 1 ? ' und alle Stück angeordnet' : ''}, <b>nicht mehr skalieren</b></span>
           <span>oder Original</span><span>Original laden → Skalierung <b>${zahl(slicerProzent, 2)} %</b> (gleichmäßig)</span>
           <span>Originalmaße</span><span>${orig}</span>
           <span>Filament</span><span><b>${esc((a.material || '').split(' – ')[0])} ${esc(w.farbe)}</b></span>
@@ -191,14 +191,14 @@ async function oeffneAuftrag(b) {
     const dl = $('#d-download'); dl.disabled = false; dl.onclick = () => speichern(buf, `${basis}_ORIGINAL.${ext}`);
     const geo = parse(buf, ext), stats = vermessen(geo);
     const sk = $('#d-skaliert'); sk.disabled = false;
+    const name = `${basis}_${w.material}_${w.farbe}_${Math.round(p.masse.x)}x${Math.round(p.masse.y)}x${Math.round(p.masse.z)}mm_${a.infill}pct_${String(a.schicht).replace('.', '')}mm_x${p.menge}.stl`;
     sk.onclick = () => {
-      // auf die bestellte Größe skaliert, auf die Platte gestellt – direkt druckbar
-      const g = geo.clone(); g.scale(w.skalierung, w.skalierung, w.skalierung); g.computeBoundingBox();
-      const bb = g.boundingBox; g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -bb.min.z);
-      const data = new STLExporter().parse(new THREE.Mesh(g), { binary: true });
-      speichern(data.buffer, `${basis}_${w.material}_${w.farbe}_${Math.round(p.masse.x)}x${Math.round(p.masse.y)}x${Math.round(p.masse.z)}mm_${a.infill}pct_${String(a.schicht).replace('.', '')}mm_x${p.menge}.stl`);
-      g.dispose();
+      if (b.druckLink) { location.href = b.druckLink; return; } // beim Bestellen automatisch erstellt
+      const r = druckfertig(geo, w.skalierung, p.menge, cfg.bauraum); // ältere Aufträge: jetzt erzeugen
+      speichern(r.buffer, name);
     };
+    const d = b.druckdatei || (() => { const r = druckfertig(geo, w.skalierung, p.menge, cfg.bauraum); return { proPlatte: r.proPlatte, platten: r.platten }; })();
+    $('#d-pruef').insertAdjacentHTML('beforebegin', `<span class="klein-grau">${p.menge > 1 ? (d.platten > 1 ? `${d.proPlatte} Stück pro Platte · ${d.platten}× drucken` : `alle ${p.menge} Stück auf einer Platte`) : ''}</span>`);
     const v = viewerIn($('#d-viewer')); v.zeige(geo); v.setFarbe(w.farbeHex); v.setSkalierung(w.skalierung, true);
     $('#d-lade').textContent = `${stats.dreiecke.toLocaleString('de-AT')} Dreiecke`;
     // Preis mit der echten Datei nachrechnen – erkennt manipulierte Angaben aus dem Browser

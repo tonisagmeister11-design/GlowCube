@@ -130,6 +130,46 @@ export function vermessen(geo) {
   };
 }
 
+// ---------- Druckfertige Datei ----------
+// Skaliert auf die bestellte Größe, legt das Teil mittig auf die Platte (Z = 0) und ordnet bei mehreren
+// Stück alle Kopien nebeneinander an, solange sie auf die Platte passen. Ergebnis: Binär-STL.
+export function druckfertig(geo, skalierung, menge = 1, bauraum = 256, abstand = 6) {
+  const src = geo.attributes.position.array, n = src.length / 9;
+  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < src.length; i += 3) {
+    minX = Math.min(minX, src[i]); maxX = Math.max(maxX, src[i]);
+    minY = Math.min(minY, src[i + 1]); maxY = Math.max(maxY, src[i + 1]);
+    minZ = Math.min(minZ, src[i + 2]);
+  }
+  const bx = (maxX - minX) * skalierung, by = (maxY - minY) * skalierung, nutz = bauraum - 10;
+  const spalten = Math.max(1, Math.floor((nutz + abstand) / (bx + abstand)));
+  const zeilen = Math.max(1, Math.floor((nutz + abstand) / (by + abstand)));
+  const proPlatte = Math.max(1, Math.min(menge, spalten * zeilen));
+  const sp = Math.min(spalten, proPlatte), ze = Math.ceil(proPlatte / sp);
+  const gesamtX = sp * bx + (sp - 1) * abstand, gesamtY = ze * by + (ze - 1) * abstand;
+  const bytes = 84 + 50 * n * proPlatte;
+  const buf = new ArrayBuffer(bytes), dv = new DataView(buf);
+  const kopf = 'Layerwerk 3D Print - druckfertig';
+  for (let i = 0; i < kopf.length; i++) dv.setUint8(i, kopf.charCodeAt(i));
+  dv.setUint32(80, n * proPlatte, true);
+  let o = 84;
+  for (let k = 0; k < proPlatte; k++) {
+    const offX = -gesamtX / 2 + (k % sp) * (bx + abstand) - minX * skalierung;
+    const offY = -gesamtY / 2 + Math.floor(k / sp) * (by + abstand) - minY * skalierung;
+    const offZ = -minZ * skalierung;
+    for (let t = 0; t < n; t++) {
+      const j = t * 9, v = [];
+      for (let e = 0; e < 3; e++) v.push(src[j + e * 3] * skalierung + offX, src[j + e * 3 + 1] * skalierung + offY, src[j + e * 3 + 2] * skalierung + offZ);
+      const ux = v[3] - v[0], uy = v[4] - v[1], uz = v[5] - v[2], wx = v[6] - v[0], wy = v[7] - v[1], wz = v[8] - v[2];
+      let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1;
+      dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true); o += 12;
+      for (let e = 0; e < 9; e++) { dv.setFloat32(o, v[e], true); o += 4; }
+      o += 2;
+    }
+  }
+  return { buffer: buf, proPlatte, platten: Math.ceil(menge / proPlatte) };
+}
+
 // ---------- Viewer ----------
 export class Viewer {
   constructor(container, { bauraum = 256, hell = false } = {}) {

@@ -1,4 +1,4 @@
-import { parse, vermessen, Viewer, vorschaubild, endung, ENDUNGEN, MAX_BYTES } from './modell.js';
+import { parse, vermessen, Viewer, vorschaubild, endung, ENDUNGEN, MAX_BYTES, druckfertig } from './modell.js';
 import { STANDARD, mitStandard, berechnePreis, masse, passtInDrucker, euro } from './preis.js';
 
 const $ = (s) => document.querySelector(s);
@@ -270,7 +270,15 @@ form.addEventListener('submit', async (e) => {
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.fehler || 'Bestellung fehlgeschlagen');
-    lade.an(cfg.zahlung === 'stripe' ? 'Weiter zur sicheren Zahlung …' : 'Bestellung wird gespeichert …', 'Bestellnummer ' + d.nr); lade.set(1);
+    lade.an('Druckdatei wird vorbereitet …', 'Bestellnummer ' + d.nr); lade.set(0.3);
+    await naechsterFrame();
+    // Druckfertige Datei (bestellte Größe, alle Stück auf der Platte) direkt an den Shop schicken
+    let datei = null, info = {};
+    try { const r = druckfertig(aktuell.geo, skalierung(), wahl.menge, cfg.bauraum); if (r.buffer.byteLength <= MAX_BYTES) { datei = r.buffer; info = r; } } catch {}
+    lade.set(0.6);
+    await fetch(`/api/druckdatei/${d.id}?z=${d.zugang}`, { method: 'POST', body: datei || new ArrayBuffer(0),
+      headers: { 'x-pro-platte': String(info.proPlatte || 0), 'x-platten': String(info.platten || 0) } }).catch(() => {});
+    lade.set(1, cfg.zahlung === 'stripe' ? 'Weiter zur sicheren Zahlung …' : 'Bestellung wird gespeichert …');
     location.href = d.weiter;
   } catch (err) {
     $('#ks-fehler').textContent = err.message; btn.disabled = false;
