@@ -267,7 +267,7 @@ function datei(pfad) {
   if (!f) return new Response('Seite nicht gefunden', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   let body = f[1];
   if (f[2]) { if (!binaer.has(pfad)) binaer.set(pfad, Uint8Array.from(atob(f[1]), (c) => c.charCodeAt(0))); body = binaer.get(pfad); }
-  const cache = pfad.startsWith('/vorlagen/') ? 'public, max-age=86400' : 'public, max-age=300';
+  const cache = pfad.startsWith('/vorlagen/') || pfad.startsWith('/bilder/') ? 'public, max-age=86400' : 'public, max-age=300';
   return new Response(body, { headers: { 'content-type': f[0], 'cache-control': cache } });
 }
 

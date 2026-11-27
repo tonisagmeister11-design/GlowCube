@@ -6,6 +6,11 @@
 <title>Layerwerk 3D Print – 3D-Druck auf Bestellung</title>
 <meta name="description" content="Lade dein 3D-Modell hoch (STL, 3MF, OBJ), sieh es dir in 3D an, erhalte sofort einen Preis und bekomme es gedruckt nach Hause geschickt.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g'%3E%3Cstop stop-color='%233ee0ff'/%3E%3Cstop offset='1' stop-color='%238b5cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)'%3E%3Crect x='4' y='5' width='24' height='5' rx='2'/%3E%3Crect x='4' y='13.5' width='24' height='5' rx='2'/%3E%3Crect x='4' y='22' width='24' height='5' rx='2'/%3E%3C/g%3E%3C/svg%3E">
+<meta property="og:title" content="Layerwerk 3D Print – 3D-Druck auf Bestellung">
+<meta property="og:description" content="Modell hochladen, in 3D ansehen, Sofortpreis – gedruckt und nach Hause geliefert.">
+<meta property="og:image" content="https://layerwerk-3dprint.toni-sagmeister11.workers.dev/bilder/vorschau.jpg">
+<meta name="theme-color" content="#070b14">
+<link rel="preload" as="image" href="bilder/hero.webp" media="(min-width: 761px)">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;650;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/stil.css">
@@ -21,21 +26,23 @@
   <a class="knopf klein" href="#hochladen">Modell drucken lassen</a>
 </div></header>
 
-<section class="hero" id="hochladen"><div class="wrap">
-  <div>
+<section class="hero" id="hochladen">
+  <div class="hero-bild" aria-hidden="true">
+    <picture><source media="(max-width: 760px)" srcset="bilder/hero-mobil.webp"><img src="bilder/hero.webp" alt="" fetchpriority="high"></picture>
+  </div>
+  <div class="wrap"><div class="hero-inhalt">
     <h1>Dein 3D-Modell.<br><span>Gedruckt & geliefert.</span></h1>
     <p class="lead">Lade deine Datei hoch, dreh sie im 3D-Viewer in alle Richtungen, wähle Material und Farbe – und du siehst sofort, was der Druck kostet. Wir drucken auf einem Bambu Lab P2S und schicken dir das Teil nach Hause.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="datei" accept=".stl,.3mf,.obj">
+      <div class="icon">⬆</div>
+      <div class="drop-text"><h3>Eigenes Modell hochladen</h3><p>Datei hierher ziehen oder klicken</p></div>
+      <span class="knopf">Datei auswählen</span>
+      <small>STL, 3MF oder OBJ · max. 25 MB · max. 256 mm je Seite</small>
+    </label>
     <div class="fakten"><div>Sofortpreis</div><div>Bis 25,6 × 25,6 × 25,6 cm</div><div>PLA & PETG</div><div>Versand nach Hause</div></div>
-  </div>
-  <label class="drop" id="drop">
-    <input type="file" id="datei" accept=".stl,.3mf,.obj">
-    <div class="icon">⬆</div>
-    <h3>Eigenes Modell hochladen</h3>
-    <p>Datei hierher ziehen oder klicken</p>
-    <span class="knopf">Datei auswählen</span>
-    <small>STL, 3MF oder OBJ · max. 25 MB · max. 256 mm je Seite</small>
-  </label>
-</div></section>
+  </div></div>
+</section>
 
 <section class="block" id="konfigurator"><div class="wrap">
   <div class="konfig">
@@ -84,6 +91,10 @@
   <p class="unterzeile">Fertige Modelle, die wir sofort drucken können – Größe, Farbe und Material stellst du selbst ein.</p>
   <div class="raster" id="raster"></div>
 </div></section>
+
+<section class="marke" aria-label="Layerwerk 3D Print">
+  <img src="bilder/marke.webp" width="1672" height="941" alt="Layerwerk 3D Print – Logo über einem 3D-Drucker mit gedruckten Figuren" loading="lazy" decoding="async">
+</section>
 
 <section class="block" id="ablauf"><div class="wrap">
   <h2>So funktioniert’s</h2>

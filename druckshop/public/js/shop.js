@@ -277,4 +277,23 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
+// Marken-Band: weich einblenden + leichte Parallaxe beim Scrollen
+(() => {
+  const band = document.querySelector('.marke'); if (!band) return;
+  const img = band.querySelector('img'), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  new IntersectionObserver((e) => e[0].isIntersecting && band.classList.add('sichtbar'), { threshold: 0.15 }).observe(band);
+  if (ruhig) return;
+  let tick = false;
+  const lauf = () => {
+    tick = false;
+    const r = band.getBoundingClientRect(), vh = innerHeight;
+    if (r.bottom < 0 || r.top > vh) return;
+    const t = (r.top + r.height / 2 - vh / 2) / vh; // -1 … 1
+    img.style.setProperty('--px', (t * -60).toFixed(1) + 'px');
+    img.style.setProperty('--sk', (1.04 + Math.abs(t) * 0.04).toFixed(3));
+  };
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(lauf); } }, { passive: true });
+  lauf();
+})();
+
 start();
