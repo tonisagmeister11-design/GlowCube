@@ -38,7 +38,8 @@ export const STANDARD = {
   versand: 4.9,
   versandFreiAb: 60,      // ab diesem Bestellwert gratis; 0 = Versand immer bezahlen
   maxMenge: 100,
-  hinweisPreis: 'Endpreise inkl. aller Steuern, zzgl. Versand.',
+  hinweisPreis: 'Endpreise. Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG – keine USt.',
+  kontaktEmail: '', // im Dashboard eintragen – erscheint im Impressum
   ueberweisung: { inhaber: '', iban: '', bic: '', bank: '' },
   push: { thema: '' }, // ntfy.sh-Thema für Handy-Benachrichtigungen
 };

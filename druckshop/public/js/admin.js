@@ -263,6 +263,7 @@ function zeigeEinstellungen() {
       <div class="panel"><h3>Versand</h3>
         ${zahl('versand', 'Versandkosten (€)', 'z. B. Post Päckchen')}
         ${zahl('versandFreiAb', 'Versandkostenfrei ab (€)', '0 = Versand wird immer bezahlt')}
+        <label>Kontakt-E-Mail (Impressum)<input data-k="kontaktEmail" type="email" value="${esc(c.kontaktEmail || '')}" placeholder="deine@email"><small>Erscheint im Impressum und in der Datenschutzerklärung</small></label>
         <label>Preis-Hinweis<input data-k="hinweisPreis" value="${esc(c.hinweisPreis)}"><small>z. B. „Gemäß § 6 UStG (Kleinunternehmer) wird keine USt. berechnet.“</small></label>
       </div>
       <div class="panel"><h3>Materialien</h3>
