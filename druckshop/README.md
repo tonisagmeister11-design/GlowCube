@@ -40,7 +40,7 @@ npm install
 npx wrangler login
 npx wrangler kv namespace create DATA      # die ausgegebene id in wrangler.toml bei KV_ID_EINTRAGEN eintragen
 npx wrangler secret put ADMIN_PASSWORD     # Passwort fürs Dashboard
-npx wrangler deploy
+npm run deploy                             # packt public/ in den Worker und lädt ihn hoch
 ```
 
 Danach läuft der Shop unter `https://layerwerk-3dprint.<dein-name>.workers.dev`.
@@ -71,7 +71,7 @@ Eigene Vorlage: STL/3MF/OBJ in den Ordner legen und einen Eintrag ergänzen:
 ```
 
 Die `id` muss gleich dem Dateinamen ohne Endung sein (nur a–z, 0–9, -). Vorschaubild und
-„ab“-Preis werden automatisch berechnet. Danach `npx wrangler deploy`.
+„ab“-Preis werden automatisch berechnet. Danach `npm run deploy`.
 Die Standard-Vorlagen neu erzeugen: `npm run vorlagen`.
 
 ## Ablauf einer Bestellung

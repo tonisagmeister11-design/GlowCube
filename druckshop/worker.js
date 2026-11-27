@@ -1,6 +1,7 @@
 // Layerwerk 3D Print – Server (Cloudflare Worker)
 // Speichert Uploads + Bestellungen in KV, rechnet Preise nach, wickelt die Zahlung über Stripe ab.
 import { berechnePreis, mitStandard } from './public/js/preis.js';
+import DATEIEN from './dateien.gen.js';
 
 const MAX_BYTES = 25 * 1024 * 1024;           // KV-Grenze pro Eintrag
 const UPLOAD_TTL = 60 * 60 * 24 * 60;          // nicht bestellte Uploads verschwinden nach 60 Tagen
@@ -259,6 +260,17 @@ async function admin(req, env, url, pfad) {
   return fehler('Unbekannt', 404);
 }
 
+const binaer = new Map();
+function datei(pfad) {
+  if (pfad.endsWith('/')) pfad += 'index.html';
+  let f = DATEIEN[pfad] || DATEIEN[pfad + '.html'];
+  if (!f) return new Response('Seite nicht gefunden', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  let body = f[1];
+  if (f[2]) { if (!binaer.has(pfad)) binaer.set(pfad, Uint8Array.from(atob(f[1]), (c) => c.charCodeAt(0))); body = binaer.get(pfad); }
+  const cache = pfad.startsWith('/vorlagen/') ? 'public, max-age=86400' : 'public, max-age=300';
+  return new Response(body, { headers: { 'content-type': f[0], 'cache-control': cache } });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), pfad = url.pathname;
@@ -294,7 +306,7 @@ export default {
       }
       if (pfad.startsWith('/api/admin/')) return await admin(req, env, url, pfad);
       if (pfad.startsWith('/api/')) return fehler('Unbekannt', 404);
-      return env.ASSETS.fetch(req);
+      return datei(pfad);
     } catch (e) {
       return fehler('Serverfehler: ' + (e.message || e), 500);
     }

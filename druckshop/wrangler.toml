@@ -2,16 +2,12 @@ name = "layerwerk-3dprint"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 
-# Website (HTML, JS, Vorlagen) – alles unter /api/ beantwortet der Worker
-[assets]
-directory = "./public"
-binding = "ASSETS"
-run_worker_first = ["/api/*"]
+# Die Website (public/) wird von tools/dateien-einpacken.mjs in dateien.gen.js gepackt und vom Worker ausgeliefert.
 
 # Speicher für Uploads, Bestellungen und Preis-Einstellungen
 [[kv_namespaces]]
 binding = "DATA"
-id = "KV_ID_EINTRAGEN"
+id = "b4d84150d12248d986b392c21e33ed71"
 
 # Höchstens 10 Uploads pro Minute und IP
 [[ratelimits]]
