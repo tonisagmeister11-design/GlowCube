@@ -253,7 +253,7 @@ $('#k-bestellen').onclick = () => {
   $('#ks-preis').innerHTML = preisHtml(p);
   $('#ks-zahlen').textContent = cfg.zahlung === 'stripe' ? `Zahlungspflichtig bestellen · ${euro(p.gesamt)}` : `Zahlungspflichtig bestellen (Vorkasse) · ${euro(p.gesamt)}`;
   $('#ks-fehler').textContent = '';
-  try { const alt = JSON.parse(localStorage.getItem('gc-adresse') || '{}'); for (const [k, v] of Object.entries(alt)) if (form.elements[k] && !form.elements[k].value) form.elements[k].value = v; } catch {}
+  try { const alt = JSON.parse(localStorage.getItem('lw-adresse') || '{}'); for (const [k, v] of Object.entries(alt)) if (form.elements[k] && !form.elements[k].value) form.elements[k].value = v; } catch {}
   kasse.showModal();
 };
 form.addEventListener('submit', async (e) => {
@@ -261,7 +261,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(form));
   const kunde = { name: f.name, email: f.email, strasse: f.strasse, plz: f.plz, ort: f.ort, land: f.land, telefon: f.telefon };
-  try { localStorage.setItem('gc-adresse', JSON.stringify(kunde)); } catch {}
+  try { localStorage.setItem('lw-adresse', JSON.stringify(kunde)); } catch {}
   const btn = $('#ks-zahlen'); btn.disabled = true; $('#ks-fehler').textContent = '';
   try {
     const r = await fetch('/api/bestellen', {

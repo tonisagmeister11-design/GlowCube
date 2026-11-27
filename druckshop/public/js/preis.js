@@ -2,7 +2,7 @@
 // Alle Werte lassen sich im Dashboard unter "Einstellungen" ändern.
 
 export const STANDARD = {
-  shopName: 'GlowCube',
+  shopName: 'Layerwerk 3D Print',
   bauraum: 256, // Bambu Lab P2S: 256 × 256 × 256 mm
   materialien: {
     PLA: { name: 'PLA', text: 'Standard, matt, für fast alles', preisKg: 22, dichte: 1.24, aktiv: true },

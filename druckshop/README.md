@@ -1,4 +1,4 @@
-# GlowCube – 3D-Druck-Shop
+# Layerwerk 3D Print – 3D-Druck-Shop
 
 Kunden laden ein 3D-Modell hoch (oder wählen eine von 20 Vorlagen), drehen es im 3D-Viewer,
 stellen Größe, Material, Farbe, Festigkeit und Stückzahl ein, sehen sofort den Preis,
@@ -43,8 +43,8 @@ npx wrangler secret put ADMIN_PASSWORD     # Passwort fürs Dashboard
 npx wrangler deploy
 ```
 
-Danach läuft der Shop unter `https://glowcube-druck.<dein-name>.workers.dev`.
-Eigene Domain: Cloudflare-Dashboard → Workers → glowcube-druck → Settings → Domains.
+Danach läuft der Shop unter `https://layerwerk-3dprint.<dein-name>.workers.dev`.
+Eigene Domain: Cloudflare-Dashboard → Workers → layerwerk-3dprint → Settings → Domains.
 
 ### Zahlung mit Stripe aktivieren
 

@@ -28,7 +28,8 @@ header.kopf { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px)
 header.kopf .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; color: var(--text); text-decoration: none; letter-spacing: -.02em; }
 .logo b { background: linear-gradient(90deg, var(--glow), var(--glow2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.wuerfel-mini { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg, var(--glow), var(--glow2)); box-shadow: 0 0 18px rgba(62, 224, 255, .6); transform: rotate(45deg) scale(.82); }
+.wuerfel-mini { width: 26px; height: 24px; border-radius: 5px; background: repeating-linear-gradient(180deg, var(--glow) 0 4px, transparent 4px 6.5px), linear-gradient(135deg, var(--glow), var(--glow2)); background-blend-mode: multiply; -webkit-mask: repeating-linear-gradient(180deg, #000 0 4px, transparent 4px 6.5px); mask: repeating-linear-gradient(180deg, #000 0 4px, transparent 4px 6.5px); filter: drop-shadow(0 0 8px rgba(62, 224, 255, .7)); }
+.logo-zusatz { color: var(--text3); font-weight: 500; font-size: .78em; margin-left: 2px; }
 nav.haupt { display: flex; gap: 22px; }
 nav.haupt a { color: var(--text2); text-decoration: none; font-weight: 550; font-size: .95rem; }
 nav.haupt a:hover { color: var(--text); }

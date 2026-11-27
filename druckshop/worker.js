@@ -1,4 +1,4 @@
-// GlowCube 3D-Druck – Server (Cloudflare Worker)
+// Layerwerk 3D Print – Server (Cloudflare Worker)
 // Speichert Uploads + Bestellungen in KV, rechnet Preise nach, wickelt die Zahlung über Stripe ab.
 import { berechnePreis, mitStandard } from './public/js/preis.js';
 
@@ -126,7 +126,7 @@ async function bestellen(req, env, url) {
     const jetzt = new Date();
     const b = {
       id: neuZuerst(), zugang: zufall(20),
-      nr: 'GC-' + jetzt.toISOString().slice(2, 10).replace(/-/g, '') + '-' + zufall(4).toUpperCase(),
+      nr: 'LW-' + jetzt.toISOString().slice(2, 10).replace(/-/g, '') + '-' + zufall(4).toUpperCase(),
       status: 'offen', erstellt: jetzt.toISOString(), modell, stats, wahl, preis, kunde,
       hinweis: String(d.hinweis || '').slice(0, 1000), zahlung: { art: env.STRIPE_SECRET_KEY ? 'stripe' : 'ueberweisung' },
       verlauf: [{ at: jetzt.toISOString(), text: 'Bestellung angelegt' }],

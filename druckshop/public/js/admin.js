@@ -6,7 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const STATUS = { offen: 'Offen (unbezahlt)', bezahlt: 'Bezahlt – zu drucken', im_druck: 'Im Druck', versendet: 'Versendet', erledigt: 'Erledigt', storniert: 'Storniert' };
 const datum = (s) => new Date(s).toLocaleString('de-AT', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const groesse = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB');
-let token = localStorage.getItem('gc-admin') || '';
+let token = localStorage.getItem('lw-admin') || '';
 let bestellungen = [], cfg = mitStandard(STANDARD), filter = 'zu_tun';
 
 async function api(pfad, opts = {}) {
@@ -18,14 +18,14 @@ async function api(pfad, opts = {}) {
 function toast(t, f) { const d = document.createElement('div'); d.className = 'toast' + (f ? ' fehler' : ''); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
 
 // ---------- Anmeldung ----------
-function abmelden() { token = ''; localStorage.removeItem('gc-admin'); $('#app').hidden = true; $('#abmelden').hidden = true; $('#login').hidden = false; }
+function abmelden() { token = ''; localStorage.removeItem('lw-admin'); $('#app').hidden = true; $('#abmelden').hidden = true; $('#login').hidden = false; }
 $('#abmelden').onclick = abmelden;
 $('#login').addEventListener('submit', async (e) => {
   e.preventDefault();
   const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ passwort: e.target.passwort.value }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return ($('#login-fehler').textContent = d.fehler || 'Anmeldung fehlgeschlagen');
-  token = d.token; localStorage.setItem('gc-admin', token); start();
+  token = d.token; localStorage.setItem('lw-admin', token); start();
 });
 
 async function start() {
