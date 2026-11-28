@@ -1,0 +1,23 @@
+{
+  "eu": 30.0,
+  "masse_mm": [
+    212.7,
+    88.7,
+    77.1
+  ],
+  "volumen_cm3": 152.0,
+  "gewicht_tpu90a_g": 185,
+  "diagonal_rahmen_mm": 166.4,
+  "ueberhang_oberschuh_cm2": 39.1,
+  "dreiecke": 598960,
+  "wasserdicht": true,
+  "farbwechsel_mm": 19.0,
+  "oesen_paare": 5,
+  "schnuersenkel_cm": 90,
+  "zunge_mm": [
+    112.5,
+    44.4,
+    6.2
+  ],
+  "druck": "Paar + 2 Zungen auf einer Platte"
+}

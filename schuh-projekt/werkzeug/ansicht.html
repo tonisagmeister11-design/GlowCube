@@ -15,7 +15,14 @@ const d2 = new THREE.DirectionalLight(0x88ccff, 1.0); d2.position.set(-1.4, 0.4,
 const g = new STLLoader().parse(await (await fetch(q.get('f'))).arrayBuffer());
 g.rotateX(-Math.PI / 2); g.computeVertexNormals(); g.computeBoundingBox();
 const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -g.boundingBox.min.y, -c.z);
-const mat = new THREE.MeshStandardMaterial({ color: q.get('c') || '#3ee0ff', roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide });
+const split = q.has('s') ? Number(q.get('s')) : null;   // Farbwechsel-Höhe in mm (Sohle unten)
+let mat, mat2 = null;
+if (split !== null) {   // saubere Farbgrenze über Schnittebenen (wie Spulenwechsel bei Schicht X)
+  r.localClippingEnabled = true;
+  mat = new THREE.MeshStandardMaterial({ color: q.get('c') || '#22252d', roughness: 0.5, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, 1, 0), -split)] });
+  mat2 = new THREE.MeshStandardMaterial({ color: q.get('c2') || '#e9ecef', roughness: 0.55, side: THREE.DoubleSide, clippingPlanes: [new THREE.Plane(new THREE.Vector3(0, -1, 0), split)] });
+} else mat = new THREE.MeshStandardMaterial({ color: q.get('c') || '#3ee0ff', roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide });
+if (mat2) s.add(new THREE.Mesh(g, mat2));
 const m = new THREE.Mesh(g, mat); s.add(m);
 const sz = g.boundingBox.getSize(new THREE.Vector3());
 const cam = new THREE.PerspectiveCamera(30, W / H, 1, 5000);

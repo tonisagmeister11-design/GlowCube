@@ -1,0 +1,23 @@
+{
+  "eu": 45.0,
+  "masse_mm": [
+    319.1,
+    124.1,
+    110.5
+  ],
+  "volumen_cm3": 362.1,
+  "gewicht_tpu90a_g": 442,
+  "diagonal_rahmen_mm": 246.6,
+  "ueberhang_oberschuh_cm2": 87.3,
+  "dreiecke": 998964,
+  "wasserdicht": true,
+  "farbwechsel_mm": 25.8,
+  "oesen_paare": 6,
+  "schnuersenkel_cm": 110,
+  "zunge_mm": [
+    163.3,
+    61.7,
+    6.6
+  ],
+  "druck": "je Schuh eine Platte (diagonal) + beide Zungen auf einer Platte"
+}
