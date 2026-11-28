@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Schuh-Ansicht</title>
+<style>html,body{margin:0;background:#0b1020;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+const q = new URLSearchParams(location.search);
+const W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setPixelRatio(1); document.body.append(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color(0x0b1020);
+s.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.4));
+const d = new THREE.DirectionalLight(0xffffff, 2.6); d.position.set(1, 1.6, 1.2); s.add(d);
+const d2 = new THREE.DirectionalLight(0x88ccff, 1.0); d2.position.set(-1.4, 0.4, -1); s.add(d2);
+const g = new STLLoader().parse(await (await fetch(q.get('f'))).arrayBuffer());
+g.rotateX(-Math.PI / 2); g.computeVertexNormals(); g.computeBoundingBox();
+const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -g.boundingBox.min.y, -c.z);
+const mat = new THREE.MeshStandardMaterial({ color: q.get('c') || '#3ee0ff', roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide });
+const m = new THREE.Mesh(g, mat); s.add(m);
+const sz = g.boundingBox.getSize(new THREE.Vector3());
+const cam = new THREE.PerspectiveCamera(30, W / H, 1, 5000);
+const [ax, ay, dist] = (q.get('v') || '35,25,1').split(',').map(Number);
+const R = sz.length() * 1.55 * dist, a = ax * Math.PI / 180, e = ay * Math.PI / 180;
+cam.position.set(Math.cos(e) * Math.sin(a) * R, Math.sin(e) * R + sz.y * 0.35, Math.cos(e) * Math.cos(a) * R);
+cam.lookAt(0, sz.y * 0.35, 0);
+r.render(s, cam); window.fertig = true;
+</script></body></html>

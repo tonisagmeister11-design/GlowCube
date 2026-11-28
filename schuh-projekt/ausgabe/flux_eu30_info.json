@@ -1,0 +1,18 @@
+{
+  "eu": 30.0,
+  "masse_mm": [
+    209.4,
+    89.5,
+    76.9
+  ],
+  "volumen_cm3": 132.9,
+  "gewicht_tpu90a_g": 162,
+  "gerade_passt": true,
+  "diagonal_rahmen_mm": 165.6,
+  "diagonal_winkel": 41.5,
+  "diagonal_passt": true,
+  "ueberhang_oberschuh_cm2": 45.9,
+  "dreiecke": 598984,
+  "wasserdicht": true,
+  "druck": "Paar auf einer Platte"
+}
