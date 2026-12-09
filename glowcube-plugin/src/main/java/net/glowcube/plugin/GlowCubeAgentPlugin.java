@@ -46,6 +46,7 @@ public final class GlowCubeAgentPlugin extends JavaPlugin implements PluginMessa
     private final Map<UUID, UUID> angreifer = new HashMap<>();
     private final Map<UUID, Long> angriffZeit = new HashMap<>();
     private final OrbitalStrike orbitalStrike = new OrbitalStrike(this);
+    private final TriggerAgent triggerAgent = new TriggerAgent(this);
     /** Einsatzort und Sammelkiste je Spieler. */
     private final Map<UUID, org.bukkit.Location> orte = new HashMap<>();
     private final Map<UUID, org.bukkit.Location> kisten = new HashMap<>();
@@ -61,6 +62,10 @@ public final class GlowCubeAgentPlugin extends JavaPlugin implements PluginMessa
         Bukkit.getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(orbitalStrike, this);
+        getServer().getPluginManager().registerEvents(triggerAgent, this);
+        if (getCommand("triggeragent") != null) {
+            getCommand("triggeragent").setExecutor(triggerAgent);
+        }
         Bauplaene.ordner(this);
         getLogger().info("GlowCube-Agenten bereit - Kanal " + KANAL);
     }
@@ -78,6 +83,7 @@ public final class GlowCubeAgentPlugin extends JavaPlugin implements PluginMessa
         }
         agenten.clear();
         orbitalStrike.aufraeumen();
+        triggerAgent.allesEntfernen();
     }
 
     // ------------------------------------------------------------- Befehle
@@ -321,6 +327,11 @@ public final class GlowCubeAgentPlugin extends JavaPlugin implements PluginMessa
     // ---------------------------------------------------------------- Tick
 
     private void tick() {
+        try {
+            triggerAgent.tick();
+        } catch (RuntimeException fehler) {
+            getLogger().warning("Trigger-Agent: " + fehler);
+        }
         try {
             orbitalStrike.tick();
         } catch (RuntimeException fehler) {

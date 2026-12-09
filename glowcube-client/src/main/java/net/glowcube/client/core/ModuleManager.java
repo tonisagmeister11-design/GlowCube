@@ -269,6 +269,7 @@ public final class ModuleManager {
         add(new FarmAgent());
         add(new TunnelAgent());
         add(new JaegerAgent());
+        add(new net.glowcube.client.module.agent.TriggerAgentModul());
         add(new AgentUebersicht());
         add(new AgentZurueck());
     }

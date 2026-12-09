@@ -23,6 +23,26 @@ Spieler (fuer die Auswahl) als auch auf dem Server liegen.
 Spieler brauchen nur den GlowCube-Client (1.21.11). Im Menue unter
 "Kein Hack" -> "Agent" erkennt GlowCube das Plugin von selbst.
 
+## Trigger-Agent
+
+Ein Agent, der alles wieder abbaut, was ein bestimmter Spieler setzt.
+
+| Befehl | Was er tut |
+| --- | --- |
+| `/triggeragent` (`/trigger`) | Holt den Trigger-Agent neben dich |
+| Linksklick auf einen Spieler | Heuert ihn auf diesen Spieler an (der Schlag macht keinen Schaden) |
+| `/triggeragent ziel` | Neues Ziel waehlen (danach wieder Linksklick) |
+| `/triggeragent info` | Ziel, offene und abgebaute Bloecke |
+| `/triggeragent stop` | Schickt ihn weg |
+
+Jeder Block, den das Ziel setzt, kommt in seine Liste; der Agent geht hin
+und baut ihn ab (die Bloecke fallen als Items). Ohne Arbeit folgt er dem
+Ziel. Im GlowCube-Client gibt es dafuer den Schalter **Trigger-Agent** im
+Agent-Bereich.
+
+Berechtigungen: `glowcube.trigger` (Standard: nur OPs) zum Benutzen,
+`glowcube.trigger.immun` schuetzt einen Spieler davor, Ziel zu werden.
+
 ## Einstellungen
 
 `plugins/GlowCubeAgent/config.yml`:

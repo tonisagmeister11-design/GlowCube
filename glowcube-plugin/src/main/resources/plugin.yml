@@ -4,6 +4,12 @@ main: net.glowcube.plugin.GlowCubeAgentPlugin
 api-version: '${apiFassung}'
 description: Agenten fuer Spieler mit dem GlowCube-Client (Paper ${fassung}) - Abbau, Farm, Tunnel, Guardian, Jaeger, Builder.
 author: GlowCube
+commands:
+  triggeragent:
+    description: Trigger-Agent holen, Ziel waehlen (Linksklick auf einen Spieler), info oder stop.
+    usage: /triggeragent [ziel|info|stop]
+    aliases: [trigger]
+    permission: glowcube.trigger
 permissions:
   glowcube.agent:
     description: Darf Agenten losschicken.
@@ -14,3 +20,9 @@ permissions:
   glowcube.orbital:
     description: Darf den Orbital Strike (Hebel auf der Orbital Strike Cannon) benutzen.
     default: true
+  glowcube.trigger:
+    description: Darf den Trigger-Agent benutzen (baut ab, was ein gewaehlter Spieler setzt).
+    default: op
+  glowcube.trigger.immun:
+    description: Kann nicht als Ziel des Trigger-Agents gewaehlt werden.
+    default: false
