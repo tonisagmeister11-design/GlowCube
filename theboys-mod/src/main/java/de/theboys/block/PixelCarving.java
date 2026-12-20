@@ -58,9 +58,9 @@ public final class PixelCarving {
 		}
 		// the pixel just inside the face that was hit; if it is already gone, dig deeper
 		Vec3 inside = hit.subtract(face.getStepX() * 0.01, face.getStepY() * 0.01, face.getStepZ() * 0.01);
-		int x = Mth.clamp(Mth.floor((inside.x - pos.getX()) * 16), 0, 15);
-		int y = Mth.clamp(Mth.floor((inside.y - pos.getY()) * 16), 0, 15);
-		int z = Mth.clamp(Mth.floor((inside.z - pos.getZ()) * 16), 0, 15);
+		int x = Math.clamp(Mth.floor((inside.x - pos.getX()) * 16), 0, 15);
+		int y = Math.clamp(Mth.floor((inside.y - pos.getY()) * 16), 0, 15);
+		int z = Math.clamp(Mth.floor((inside.z - pos.getZ()) * 16), 0, 15);
 		boolean found = false;
 		for (int k = 0; k < 16 && !found; k++) {
 			if (be.filled(x, y, z)) {

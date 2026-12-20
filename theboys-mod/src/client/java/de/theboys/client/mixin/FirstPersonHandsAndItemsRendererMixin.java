@@ -37,7 +37,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
 			return;
 		}
 		float used = SyringeItem.INJECT_TICKS - state.useItemRemainingTicks + partialTicks;
-		float p = Mth.clamp(used / SyringeItem.INJECT_TICKS, 0f, 1f);
+		float p = Math.clamp(used / SyringeItem.INJECT_TICKS, 0f, 1f);
 		float side = hand == InteractionHand.MAIN_HAND ? 1f : -1f;
 		// phases: 0-.25 raise the arm and bring the syringe over, .25-.4 needle in, .4-.85 press, .85-1 pull out
 		float move = smooth(Math.min(1f, p / 0.25f));

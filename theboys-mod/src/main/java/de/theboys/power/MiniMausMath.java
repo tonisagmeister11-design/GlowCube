@@ -27,12 +27,12 @@ public final class MiniMausMath {
 			return Mth.lerp(u * u * (3 - 2 * u), -max * 0.5f, 0f);
 		}
 		int k = Math.min(SLAMS - 1, (int) ((t - LIFT) / SWING));
-		float u = Mth.clamp((t - LIFT - k * SWING) / SWING, 0f, 1f);
+		float u = Math.clamp((t - LIFT - k * SWING) / SWING, 0f, 1f);
 		float from = k == 0 ? 0f : side(k - 1) * max;
 		float to = side(k) * max;
 		if (t >= LIFT + SWING * SLAMS) {
 			// the last slam is done: whirl round once more for the throw
-			float v = Mth.clamp((t - LIFT - SWING * SLAMS) / 3f, 0f, 1f);
+			float v = Math.clamp((t - LIFT - SWING * SLAMS) / 3f, 0f, 1f);
 			return Mth.lerp(v, side(SLAMS - 1) * max, side(SLAMS - 1) * max * 0.3f);
 		}
 		// accelerate into the ground
@@ -58,7 +58,7 @@ public final class MiniMausMath {
 	/** How far past the vertical it swings so the head really hits the ground. */
 	public static float maxAngle(Entity holder, Entity victim) {
 		float h = Math.max(0.3f, victim.getBbHeight());
-		float c = Mth.clamp(-handHeight(holder) / h, -1f, 0f);
+		float c = Math.clamp(-handHeight(holder) / h, -1f, 0f);
 		return Math.min(150f, (float) Math.toDegrees(Math.acos(c)));
 	}
 

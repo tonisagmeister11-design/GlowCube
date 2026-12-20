@@ -30,7 +30,7 @@ public abstract class PlayerModelMixin {
 		float t = state.ageInTicks;
 
 		if (living.isUsingItem() && living.getUseItem().getItem() instanceof SyringeItem) {
-			float progress = Mth.clamp(state.ticksUsingItem / SyringeItem.INJECT_TICKS, 0f, 1f);
+			float progress = Math.clamp(state.ticksUsingItem / SyringeItem.INJECT_TICKS, 0f, 1f);
 			float reach = Math.min(1f, progress * 4f);
 			float stab = progress > 0.25f && progress < 0.85f ? 0.18f : 0f;
 			float tremble = progress > 0.4f && progress < 0.85f ? Mth.sin(t * 3f) * 0.03f : 0f;
@@ -185,7 +185,7 @@ public abstract class PlayerModelMixin {
 	/** Flying like Superman: fist forward, body stretched out (Homelander and Stormfront). */
 	private static void theboys$superman(HumanoidModel<AvatarRenderState> model, Entity entity, float t) {
 		float lean = de.theboys.client.BodyLean.current(entity);
-		float level = Mth.clamp(lean / 80f, 0f, 1f);
+		float level = Math.clamp(lean / 80f, 0f, 1f);
 		float drift = Mth.sin(t * 0.12f);
 		// fist forward like Superman, the other arm pressed to the side; hovering: arms loose, fists closed
 		model.rightArm.xRot = Mth.lerp(level, -0.35f, -2.95f) + drift * 0.04f;
@@ -253,7 +253,7 @@ public abstract class PlayerModelMixin {
 				model.leftLeg.xRot = -0.45f * k;
 			} else if (active.targetId() >= 0) {
 				// winding up: fist pulled far back and down, body coiled
-				float k = Mth.clamp((c + pt) / 9f, 0f, 1f);
+				float k = Math.clamp((c + pt) / 9f, 0f, 1f);
 				float shake = Mth.sin(t * 3.1f) * 0.03f * k;
 				theboys$twist(model, 0.75f * k);
 				model.rightArm.xRot = 1.1f * k + shake;
@@ -381,13 +381,13 @@ public abstract class PlayerModelMixin {
 	}
 
 	private static float theboys$smooth(float x) {
-		x = Mth.clamp(x, 0f, 1f);
+		x = Math.clamp(x, 0f, 1f);
 		return x * x * (3 - 2 * x);
 	}
 
 	/** Fast start, hard stop: the snap of a strike. */
 	private static float theboys$snap(float x) {
-		x = Mth.clamp(x, 0f, 1f);
+		x = Math.clamp(x, 0f, 1f);
 		return 1f - (1f - x) * (1f - x) * (1f - x);
 	}
 }

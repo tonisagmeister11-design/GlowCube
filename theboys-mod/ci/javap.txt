@@ -1,45 +1,10 @@
-net.minecraft.world.level.Level | isBright|isDark|isDay|isNight|isRainingAt|isThundering|getMaxLocalRawBrightness|canSeeSky|noCollision
-net.minecraft.server.network.ServerGamePacketListenerImpl | teleport
-net.minecraft.world.entity.LightningBolt | setCause|setVisualOnly
-net.minecraft.world.entity.Entity | teleportTo|clearFire|setTicksFrozen|isInWater|setYHeadRot|igniteForSeconds|setPos\(|directionFromRotation
-net.minecraft.world.entity.LivingEntity | swing\(|hasLineOfSight|getUseItemRemainingTicks|yBodyRotO
-net.minecraft.world.entity.ai.attributes.Attributes | BURNING|WATER|OXYGEN|SUBMERGED
-net.minecraft.world.effect.MobEffects | public static
-net.minecraft.tags.DamageTypeTags | IS_
-net.minecraft.tags.EntityTypeTags | UNDEAD
-net.minecraft.core.particles.ParticleTypes | FLASH|ELECTRIC|SPLASH|BUBBLE|SQUID|SMOKE|SWEEP|FALLING_WATER|END_ROD
-net.fabricmc.fabric.api.message.v1.ServerMessageEvents
-net.minecraft.world.entity.Mob | setNoAi|setTarget
-net.minecraft.world.item.component.SwingAnimation
-net.minecraft.network.protocol.game.ClientboundAnimatePacket
-net.minecraft.server.level.ServerChunkCache | broadcast
-net.minecraft.world.entity.EntityType | builtInRegistryHolder| is\(
-net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket | <init>|public
--p net.minecraft.world.entity.LivingEntity | lastHurt|nvulnerab|ooldown|hurtTime
--p net.minecraft.world.entity.Entity | nvulnerab
--c net.minecraft.world.entity.LivingEntity | public boolean hurtServer
-net.minecraft.client.gui.components.ChatComponent | clear|Messages
-net.minecraft.client.gui.Gui | hat|Chat
--p net.minecraft.client.gui.Gui | hat
-net.minecraft.world.entity.player.ChatVisiblity
-net.minecraft.world.entity.item.FallingBlockEntity | fall|time|public
--c net.minecraft.world.entity.player.Player | public void tick
-net.minecraft.client.renderer.entity.player.AvatarRenderer | Hand|Arm
--c net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer | private void renderPlayerArm
-net.minecraft.client.player.AbstractClientPlayer | Skin
-net.minecraft.client.renderer.entity.HumanoidMobRenderer
-net.minecraft.client.renderer.entity.MobRenderer
-net.minecraft.client.renderer.entity.state.HumanoidRenderState
-net.minecraft.client.model.HumanoidModel | HumanoidModel\(|setupAnim|class
-net.minecraft.client.model.geom.ModelLayers | PLAYER|ZOMBIE
-net.minecraft.client.renderer.entity.ZombieRenderer
-net.minecraft.world.entity.monster.Monster | public|protected
-net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry
-net.minecraft.world.entity.ai.goal.Goal
-net.minecraft.world.entity.Mob | removeWhenFarAway|registerGoals|customServerAiStep|getNavigation|aiStep|setTarget|getTarget|getLookControl|isPersistenceRequired|setPersistenceRequired
-net.minecraft.world.entity.ai.navigation.PathNavigation | moveTo|stop|isDone
-net.minecraft.world.entity.ai.control.LookControl | setLookAt
-net.minecraft.world.entity.LivingEntity | hurtServer|createLivingAttributes|aiStep
-net.minecraft.world.damagesource.DamageSources | magic|mobAttack|indirectMagic|mobProjectile
-net.minecraft.world.entity.EntityType$Builder | of|sized|build|eyeHeight
-net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate | placeEntities|entityInfoList
+find SoundType
+find SuggestionProvider
+find BlockSoundGroup
+net.minecraft.sounds.SoundEvents | HONEY|SLIME_BLOCK|HONEY_BLOCK
+net.minecraft.commands.Commands | LEVEL|hasPermission|PERMISSION|permission
+net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase | ound
+net.minecraft.world.level.block.state.BlockBehaviour$Properties | ound
+net.minecraft.world.level.block.entity.BlockEntity | Packet|Tag|Network
+find Permission
+net.minecraft.util.Mth | clamp

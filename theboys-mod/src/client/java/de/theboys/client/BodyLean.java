@@ -54,16 +54,16 @@ public final class BodyLean {
 			// she floats upright and only tips a little into the direction she glides
 			double yaw = Math.toRadians(e.getYRot());
 			double forward = -Math.sin(yaw) * vel.x + Math.cos(yaw) * vel.z;
-			return Mth.clamp((float) (forward * 60), -12f, 32f);
+			return Math.clamp((float) (forward * 60), -12f, 32f);
 		}
 		if (superman) {
 			double yaw = Math.toRadians(e.getYRot());
 			double forward = -Math.sin(yaw) * vel.x + Math.cos(yaw) * vel.z;
 			double speed = vel.length();
-			float k = Mth.clamp((float) ((speed - 0.05) / 0.45), 0f, 1f);
+			float k = Math.clamp((float) ((speed - 0.05) / 0.45), 0f, 1f);
 			// body along the flight path: 0 = straight up, 90 = level, 160 = diving
 			float tilt = (float) Math.toDegrees(Math.atan2(forward, vel.y));
-			tilt = Mth.clamp(tilt, -25f, 160f);
+			tilt = Math.clamp(tilt, -25f, 160f);
 			return k * tilt + (1 - k) * 10f;
 		}
 		if (power == Power.A_TRAIN && active.has(ActiveState.SPEED) && vel.horizontalDistanceSqr() > 0.09) {

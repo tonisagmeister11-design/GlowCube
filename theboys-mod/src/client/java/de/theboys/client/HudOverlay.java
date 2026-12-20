@@ -98,7 +98,7 @@ public final class HudOverlay {
 			default -> null;
 		};
 		if (meterKey != null) {
-			float m = Mth.clamp(status.meter() / 1000f, 0, 1);
+			float m = Math.clamp(status.meter() / 1000f, 0, 1);
 			int color = switch (power) {
 				case STARLIGHT -> lerpColor(0xFFFFF3C4, 0xFFFFC94A, m);
 				case THE_DEEP -> m < 0.15f ? 0xFFE57373 : lerpColor(0xFF4DD0E1, 0xFF1E88E5, m);
@@ -154,7 +154,7 @@ public final class HudOverlay {
 		g.pose().popMatrix();
 		g.centeredText(font, Component.literal("km/h"), cx, cy + 16, 0xFFB0BEC5);
 		// small bar: 0 - 1000 km/h
-		float frac = Mth.clamp(kmh / 1000f, 0, 1);
+		float frac = Math.clamp(kmh / 1000f, 0, 1);
 		g.fill(cx - 44, cy + 24, cx + 44, cy + 26, 0xFF263238);
 		g.fill(cx - 44, cy + 24, cx - 44 + (int) (88 * frac), cy + 26, timeJump ? 0xFF00E5FF : 0xFF2979FF);
 	}
