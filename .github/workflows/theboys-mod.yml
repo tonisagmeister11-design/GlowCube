@@ -30,6 +30,26 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Resolve Fabric versions for Minecraft 26.4
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          def get(u): return urllib.request.urlopen(u, timeout=60).read().decode()
+          loader = next(v['version'] for v in json.loads(get('https://meta.fabricmc.net/v2/versions/loader')) if v.get('stable'))
+          meta = get('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml')
+          apis = re.findall(r'<version>([^<]*\+26\.4[^<]*)</version>', meta)
+          if not apis: raise SystemExit('no Fabric API for 26.4 yet: ' + str(re.findall(r'<version>([^<]*)</version>', meta)[-5:]))
+          api = apis[-1]
+          p = open('gradle.properties').read()
+          p = re.sub(r'(?m)^minecraft_version=.*$', 'minecraft_version=26.4', p)
+          p = re.sub(r'(?m)^loader_version=.*$', 'loader_version=' + loader, p)
+          p = re.sub(r'(?m)^fabric_api_version=.*$', 'fabric_api_version=' + api, p)
+          open('gradle.properties', 'w').write(p)
+          print('loader', loader, 'fabric-api', api)
+          PY
+          cat gradle.properties
+          mkdir -p /tmp/out && cp gradle.properties /tmp/gradle.properties.resolved
+
       - name: API reference
         if: hashFiles('theboys-mod/ci/javap.txt') != ''
         run: ./gradlew dumpApi --quiet --console=plain > /tmp/api.txt 2>&1 || true
@@ -58,6 +78,7 @@ jobs:
           cp run/screenshots/*.png /tmp/out/screenshots/ 2>/dev/null || true
           if [ -f run/logs/latest.log ]; then grep -v "^\s*$" run/logs/latest.log | tail -c 400000 > /tmp/out/gametest.log; fi
           cp /tmp/api.txt /tmp/out/api.txt 2>/dev/null || true
+          cp /tmp/gradle.properties.resolved /tmp/out/gradle.properties 2>/dev/null || true
           echo "Built from ${GITHUB_SHA}" > /tmp/out/BUILD.txt
           echo "gametest: ${{ steps.gametest.outcome }}" >> /tmp/out/BUILD.txt
           cd /tmp/out

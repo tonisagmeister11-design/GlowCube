@@ -1,11 +1,11 @@
-# The Boys – Fabric-Mod für Minecraft 26.3
+# The Boys – Fabric-Mod für Minecraft 26.4
 
 Compound V, Vought-Labore und die Kräfte von **Homelander**, **Soldier Boy**, **A-Train**,
 **Billy Butcher**, **Starlight**, **The Deep**, **Black Noir**, **Stormfront** und **MiniMaus** (Stand: Ende Staffel 5).
 
 ## Installation
 
-1. Fabric Loader ≥ 0.19.5 für Minecraft **26.3** installieren.
+1. Fabric Loader ≥ 0.19.5 für Minecraft **26.4** installieren.
 2. **Fabric API** (0.161.0+26.3 oder neuer) in den `mods`-Ordner legen.
 3. `theboys-1.0.0.jar` in den `mods`-Ordner legen.
 
