@@ -11,7 +11,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
@@ -23,10 +22,12 @@ public class TheBoysClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Keys.init();
-		EntityRendererRegistry.register(ModEntities.SUPE_HUNTER, de.theboys.client.render.SupeHunterRenderer::new);
-		EntityRendererRegistry.register(ModEntities.THROWN_SHIELD, ctx -> new ThrownItemRenderer<>(ctx, 1.6f, true));
-		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(de.theboys.registry.ModBlocks.CARVED_TYPE,
-				ctx -> new de.theboys.client.render.CarvedBlockRenderer());
+		var entityRenderers = net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER;
+		net.minecraft.client.renderer.entity.EntityRenderers.register(entityRenderers, ModEntities.SUPE_HUNTER, de.theboys.client.render.SupeHunterRenderer::new);
+		net.minecraft.client.renderer.entity.EntityRenderers.register(entityRenderers, ModEntities.THROWN_SHIELD, ctx -> new ThrownItemRenderer<>(ctx, 1.6f, true));
+		net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+				(net.minecraft.core.WritableRegistry<net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider<?, ?>>) net.minecraft.client.core.registries.BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+				de.theboys.registry.ModBlocks.CARVED_TYPE, ctx -> new de.theboys.client.render.CarvedBlockRenderer());
 
 		ClientPlayNetworking.registerGlobalReceiver(StatusPayload.TYPE, (payload, context) -> ClientState.status = payload);
 		ClientPlayNetworking.registerGlobalReceiver(FxPayload.TYPE, (payload, context) -> onFx(context.client(), payload));
