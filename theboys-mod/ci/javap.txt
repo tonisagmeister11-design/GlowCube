@@ -1,7 +1,9 @@
-find EntityRenderer
-find LevelRender
-find GuiPipeline
-find /GuiPipelines
-find BlockEntityRenderers
-net.minecraft.client.gui.GuiPipeline
-net.minecraft.client.renderer.blockentity.BlockEntityRenderers | register
+find fabric/api/client/rendering/v1/[A-Za-z]+\.class
+find fabric/api/client/rendering/v1/level
+net.minecraft.client.renderer.entity.EntityRenderers
+net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents$CollectSubmits
+net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents$BeforeTranslucentTerrain
+net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents$AfterTranslucentFeatures
+net.fabricmc.fabric.api.client.rendering.v1.level.AbstractLevelRenderContext
+net.minecraft.client.renderer.blockentity.BlockEntityRenderers
