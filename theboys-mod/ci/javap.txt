@@ -1,10 +1,7 @@
-find SoundType
-find SuggestionProvider
-find BlockSoundGroup
-net.minecraft.sounds.SoundEvents | HONEY|SLIME_BLOCK|HONEY_BLOCK
-net.minecraft.commands.Commands | LEVEL|hasPermission|PERMISSION|permission
-net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase | ound
-net.minecraft.world.level.block.state.BlockBehaviour$Properties | ound
-net.minecraft.world.level.block.entity.BlockEntity | Packet|Tag|Network
-find Permission
-net.minecraft.util.Mth | clamp
+find block/sounds
+net.minecraft.world.level.block.sounds.BlockSoundCollection
+net.minecraft.world.level.block.sounds.BlockSoundSet
+net.minecraft.world.level.block.sounds.BlockSoundSets
+net.minecraft.server.permissions.Permissions
+net.minecraft.server.permissions.PermissionCheck
+net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase | getSounds
