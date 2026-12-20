@@ -3,7 +3,6 @@ package de.theboys.command;
 import java.util.Collection;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
@@ -27,17 +26,15 @@ public final class TheBoysCommand {
 	}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		// one literal per power (26.4 only allows registered argument types, and a literal needs none)
+		var set = Commands.argument("targets", EntityArgument.players());
+		for (Power p : Power.values()) {
+			set.then(Commands.literal(p.id()).executes(ctx -> set(ctx, p)));
+		}
 		dispatcher.register(Commands.literal("theboys")
 				.requires(Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
 				.then(Commands.literal("power")
-						.then(Commands.literal("set")
-								.then(Commands.argument("targets", EntityArgument.players())
-										.then(Commands.argument("power", StringArgumentType.word())
-												.suggests((ctx, b) -> {
-													for (Power p : Power.values()) b.suggest(p.id());
-													return b.buildFuture();
-												})
-												.executes(TheBoysCommand::set))))
+						.then(Commands.literal("set").then(set))
 						.then(Commands.literal("clear")
 								.then(Commands.argument("targets", EntityArgument.players())
 										.executes(TheBoysCommand::clear)))
@@ -46,16 +43,7 @@ public final class TheBoysCommand {
 										.executes(TheBoysCommand::get)))));
 	}
 
-	private static int set(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-		String name = StringArgumentType.getString(ctx, "power");
-		Power power = null;
-		for (Power p : Power.values()) {
-			if (p.id().equalsIgnoreCase(name)) power = p;
-		}
-		if (power == null) {
-			ctx.getSource().sendFailure(Component.translatable("command.theboys.unknown_power", name));
-			return 0;
-		}
+	private static int set(CommandContext<CommandSourceStack> ctx, Power power) throws CommandSyntaxException {
 		Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
 		for (ServerPlayer p : targets) {
 			PowerManager.setPower(p, power);
