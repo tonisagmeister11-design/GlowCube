@@ -37,13 +37,13 @@ jobs:
           def get(u): return urllib.request.urlopen(u, timeout=60).read().decode()
           loader = next(v['version'] for v in json.loads(get('https://meta.fabricmc.net/v2/versions/loader')) if v.get('stable'))
           meta = get('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml')
-          apis = re.findall(r'<version>([^<]*\+26\.4[^<]*)</version>', meta)
+          apis = re.findall(r'<version>([^<]*[+]26[.]4)</version>', meta)
           if not apis: raise SystemExit('no Fabric API for 26.4 yet: ' + str(re.findall(r'<version>([^<]*)</version>', meta)[-5:]))
           api = apis[-1]
           p = open('gradle.properties').read()
           p = re.sub(r'(?m)^minecraft_version=.*$', 'minecraft_version=26.4', p)
           lm0 = get('https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml')
-          loom = [v for v in re.findall(r'<version>([^<]*)</version>', lm0) if re.fullmatch(r'\\d+\\.\\d+(\\.\\d+)?', v)][-1]
+          loom = [v for v in re.findall(r'<version>([^<]*)</version>', lm0) if re.fullmatch(r'[0-9]+[.][0-9]+([.][0-9]+)?', v)][-1]
           p = re.sub(r'(?m)^loom_version=.*$', 'loom_version=' + loom, p)
           p = re.sub(r'(?m)^loader_version=.*$', 'loader_version=' + loader, p)
           p = re.sub(r'(?m)^fabric_api_version=.*$', 'fabric_api_version=' + api, p)
