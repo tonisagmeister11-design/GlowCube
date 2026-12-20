@@ -81,7 +81,7 @@ tasks.register('dumpApi') {
 			if (line.startsWith('find ')) {
 				def pattern = line.substring(5).trim()
 				println "=== find ${pattern}"
-				jars.findAll { it.name.contains('minecraft') || it.name.contains('blaze') }.each { jar ->
+				jars.each { jar ->
 					new java.util.zip.ZipFile(jar).withCloseable { zip ->
 						zip.entries().findAll { it.name.endsWith('.class') && it.name =~ pattern }.each { println "  ${it.name}" }
 					}

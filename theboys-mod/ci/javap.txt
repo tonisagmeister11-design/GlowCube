@@ -1,10 +1,7 @@
-find EntityRendererRegistry
-find LevelRenderContext
-find LevelRenderEvents
-find RenderPipelines
-find BlockEntityRenderer
-find HudElement
-net.minecraft.client.renderer.blockentity.BlockEntityRenderers
-net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
-net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement
-net.minecraft.client.gui.GuiGraphicsExtractor | blit
+find EntityRenderer
+find LevelRender
+find GuiPipeline
+find /GuiPipelines
+find BlockEntityRenderers
+net.minecraft.client.gui.GuiPipeline
+net.minecraft.client.renderer.blockentity.BlockEntityRenderers | register
