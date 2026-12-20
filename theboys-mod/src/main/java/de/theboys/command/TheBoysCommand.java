@@ -28,7 +28,7 @@ public final class TheBoysCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("theboys")
-				.requires(Commands.hasPermission(Permissions.COMMANDS_GAMEMASTER))
+				.requires(Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
 				.then(Commands.literal("power")
 						.then(Commands.literal("set")
 								.then(Commands.argument("targets", EntityArgument.players())
