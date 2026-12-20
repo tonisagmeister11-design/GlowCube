@@ -27,7 +27,7 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * The 3D parts of every suit that stand out from the flat skin: epaulettes, goggles, Soldier Boy's shield
- * on his back, coat tails, raised emblems, fins, hair, Black Adam's hood. Boxes in model pixels, attached to
+ * on his back, coat tails, raised emblems, fins, hair. Boxes in model pixels, attached to
  * the body part they belong to, so they move with every animation.
  */
 public class SuitPartsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -167,23 +167,6 @@ public class SuitPartsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		glow(sf, BODY, -1.8f, 4.0f, -2.4f, -0.4f, 7.6f, -2.05f, 0xFFD24A);
 		box(sf, BODY, -1.2f, 8.0f, -2.6f, 1.2f, 9.8f, -2.0f, 0xB8913E);
 
-		// ---------------------------------------------------------- Black Adam: hood, the glowing bolt, layered belt, bracers
-		Power ba = Power.BLACK_ADAM;
-		hair(ba, 0.7f, -0.5f, 1.0f, 0.0f, 0.75f, 0x0E0E10);
-		box(ba, HEAD, -4.9f, -9.0f, -5.2f, 4.9f, -7.6f, -4.6f, 0x0E0E10);
-		glow(ba, BODY, -2.2f, 1.0f, -2.45f, 2.2f, 2.0f, -2.05f, 0xFFB43A);
-		glow(ba, BODY, -0.6f, 2.0f, -2.5f, 1.6f, 3.2f, -2.05f, 0xFFD06A);
-		glow(ba, BODY, -1.6f, 3.2f, -2.5f, 1.2f, 4.2f, -2.05f, 0xFFF3C0);
-		glow(ba, BODY, -0.2f, 4.2f, -2.5f, 1.0f, 6.6f, -2.05f, 0xFFB43A);
-		box(ba, BODY, -4.0f, 0.0f, -2.35f, -2.2f, 3.6f, -2.05f, 0x060607);
-		box(ba, BODY, 2.2f, 0.0f, -2.35f, 4.0f, 3.6f, -2.05f, 0x060607);
-		box(ba, BODY, -4.35f, 7.9f, -2.5f, 4.35f, 9.0f, 2.5f, 0x1A1B1F);
-		box(ba, BODY, -4.25f, 9.0f, -2.4f, 4.25f, 10.4f, 2.4f, 0x0E0E10);
-		box(ba, BODY, -1.4f, 8.2f, -2.75f, 1.4f, 10.0f, -2.3f, 0x2A2C31);
-		arms(ba, -3.5f, 5.6f, -2.5f, 1.5f, 9.4f, 2.5f, 0x0E0E10);
-		arms(ba, -3.65f, 6.4f, -1.5f, -3.3f, 8.8f, 1.5f, 0x2A2C31);
-		arms(ba, -3.6f, -2.5f, -2.6f, 1.4f, -1.2f, 2.6f, 0x1A1B1F);
-
 		// ---------------------------------------------------------- more relief on every suit
 		arms(hl, -3.3f, 7.6f, -2.3f, 1.3f, 8.6f, 2.3f, 0x741420);
 		legs(hl, -2.3f, 8.6f, -2.3f, 2.3f, 9.4f, 2.3f, 0x503030);
@@ -218,17 +201,10 @@ public class SuitPartsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		box(sf, BODY, -4.25f, 7.8f, -2.25f, 4.25f, 8.7f, 2.25f, 0x0B0C10);
 		legs(sf, -2.35f, 5.6f, -2.35f, 2.35f, 6.4f, 2.35f, 0xB3212B);
 
-		// Black Adam's eyes always burn blue
-		glow(ba, HEAD, -2.9f, -4.0f, -4.25f, -1.1f, -3.1f, -4.0f, 0x7FC4FF);
-		glow(ba, HEAD, 1.1f, -4.0f, -4.25f, 2.9f, -3.1f, -4.0f, 0x7FC4FF);
-		legs(ba, -2.35f, 4.4f, -2.6f, 2.35f, 6.4f, -2.0f, 0x1A1B1F);
-		legs(ba, -2.3f, 8.0f, -2.3f, 2.3f, 8.8f, 2.3f, 0x1A1B1F);
-		box(ba, BODY, -4.3f, 0.6f, -0.8f, 4.3f, 1.8f, 2.6f, 0x0E0E10);
-
 		// a nose that really sticks out of every face (a pixel and a half), with a darker tip
 		int[][] noses = {{0xEBC0A0, 0xCF9F82}, {0xD9A581, 0xBD8A68}, {0x80502F, 0x633A21}, {0xE4BDA3, 0xC99F86}, {0xF2D2BD, 0xDCB59D},
-				{0xF0CDB4, 0xD6AD93}, {0xE2B896, 0xC69A78}, {0x7A4A30, 0x5F3822}};
-		Power[] faces = {Power.HOMELANDER, Power.SOLDIER_BOY, Power.A_TRAIN, Power.BUTCHER, Power.STARLIGHT, Power.STORMFRONT, Power.THE_DEEP, Power.BLACK_ADAM};
+				{0xF0CDB4, 0xD6AD93}, {0xE2B896, 0xC69A78}};
+		Power[] faces = {Power.HOMELANDER, Power.SOLDIER_BOY, Power.A_TRAIN, Power.BUTCHER, Power.STARLIGHT, Power.STORMFRONT, Power.THE_DEEP};
 		for (int i = 0; i < faces.length; i++) {
 			box(faces[i], HEAD, -0.9f, -3.3f, -5.4f, 0.9f, -2.1f, -4.0f, noses[i][0]);
 			box(faces[i], HEAD, -0.9f, -2.5f, -5.6f, 0.9f, -2.0f, -4.0f, noses[i][1]);
@@ -258,8 +234,6 @@ public class SuitPartsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		List<Part> parts = PARTS.get(data.power());
 		if (parts == null || !data.suit()) return;
 		boolean slim = data.power() == Power.STARLIGHT || data.power() == Power.STORMFRONT;
-		// Black Adam's bolt burns brighter when his power is up
-		boolean charged = data.power() == Power.BLACK_ADAM && (PowerAttachments.active(entity).flags() & (ActiveState.FLYING | ActiveState.HAND_BEAM | ActiveState.ZAP)) != 0;
 		PlayerModel model = getParentModel();
 		ModelPart[] bones = {model.head, model.body, model.rightArm, model.leftArm, model.rightLeg, model.leftLeg};
 		for (int b = 0; b < bones.length; b++) {
@@ -286,7 +260,6 @@ public class SuitPartsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 				float hx = (x1 - x0) / 32f, hy = (p.y1() - p.y0()) / 32f, hz = (p.z1() - p.z0()) / 32f;
 				int color = 0xFF000000 | p.color();
 				int l = p.glow() ? FULL_BRIGHT : light;
-				if (p.glow() && charged) color = p.color() == 0x7FC4FF ? 0xFFE6F4FF : 0xFFFFF6D0;
 				int c = color;
 				collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(WHITE), (pose, buffer) -> cube(buffer, pose, hx, hy, hz, c, l));
 				poseStack.popPose();

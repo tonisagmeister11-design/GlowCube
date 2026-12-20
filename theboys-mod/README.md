@@ -1,7 +1,7 @@
 # The Boys – Fabric-Mod für Minecraft 26.3
 
 Compound V, Vought-Labore und die Kräfte von **Homelander**, **Soldier Boy**, **A-Train**,
-**Billy Butcher**, **Starlight**, **The Deep**, **Black Noir**, **Stormfront**, **MiniMaus** und **Black Adam** (Stand: Ende Staffel 5).
+**Billy Butcher**, **Starlight**, **The Deep**, **Black Noir**, **Stormfront** und **MiniMaus** (Stand: Ende Staffel 5).
 
 ## Installation
 
@@ -21,8 +21,6 @@ also bei allen Mitspielern).
   oder **Black Noir**.
 * **V-One** (viel seltener) gibt dir die Kräfte von **Homelander**, **Soldier Boy** oder **Stormfront**
   (Stormfront gibt es nur mit V-One).
-* **God V** (goldene Spritze, extrem selten: etwa jeder 300. Kühlschrank, ganz selten in Laborkisten) macht dich zu
-  **Black Adam**, dem Gott im Spiel.
 * **Mini V** (rosa Spritze, etwa jeder zwölfte Kühlschrank und manche Laborkisten) macht dich zu **MiniMaus**.
 * Spritze in die Hand nehmen und **[V]** drücken (oder Rechtsklick halten). Du setzt dir die Spritze
   dann mit einer Animation in den Arm, in der Ego-Perspektive wie in der Third-Person-Ansicht.
@@ -156,27 +154,6 @@ Lippenstift und ein blauer Umhang mit rotem Futter (schlankes Modell).
 * **EMP-Nova (X):** Eine elektrische Entladung um sie herum. Blitzbögen treffen jeden in der Nähe, lähmen ihn
   und schleudern ihn weg.
 
-### Black Adam (nur God V)
-Glatze, schwarzer Anzug mit glühendem goldenem Blitz in der Brust, Kapuze, dunkler Gürtel und Umhang. Seine Kräfte sehen anders
-aus als alle anderen: ein massiver goldener Energiestrahl mit Spiralen und Energieringen, Blitzsäulen vom Himmel, ein goldener
-Kometenschweif beim Fliegen und goldene Energiefäden zu den Blöcken, die er hebt. Er ist der Gott
-im Spiel: 40 zusätzliche Herzen, maximale Rüstung, enorme Kraft. Feuer, Blitze, Explosionen, Fallen, Ertrinken,
-Kälte, Ersticken in Blöcken und schlechte Effekte machen ihm nichts. Blitze heilen ihn sogar. Seine einzige Schwäche
-ist **Magie** (Tränke des Schadens, Hexen).
-* **Götterblitz (R halten):** Goldene Blitze aus beiden Händen, viel stärker als bei Stormfront. Sie springen auf
-  bis zu 5 weitere Gegner über und sprengen den Boden, wo sie einschlagen.
-* **Blaue Augenstrahlen (Schleichen + R halten):** Strahlen aus den Augen, die verbrennen und sich durch Blöcke fressen.
-* **Fliegen (G):** Der schnellste Flug von allen, und dabei fliegt er **durch Blöcke hindurch**, ohne sie zu
-  zerstören. Mit Funken am ganzen Körper und blau glühenden Augen.
-* **SHAZAM! (Schleichen + G):** Der magische Blitz schlägt in ihn ein. Er ist sofort wieder ganz geheilt, und die
-  Druckwelle schleudert alles im Umkreis weg.
-* **Telekinese (C):** Hebt einen ganzen Haufen Blöcke an der Stelle, auf die er schaut. Sie kreisen wie eine
-  Krone über ihm. Nochmal C schleudert sie dorthin, wohin er zielt, und sie zermalmen alles, was sie treffen.
-* **Packen (X):** Er packt den, der vor ihm steht (Mob oder Spieler), an der Kehle und hält ihn hoch. Drückt er
-  nochmal X, jagt er so viel Strom in ihn, dass am Ende **nur noch ein Skelett in seiner Hand** übrig ist. Wenn er
-  loslässt, zerfällt es zu Knochen.
-* **Blitzsturm (Schleichen + X):** Ein echter Blitz schlägt auf jeden Gegner im Umkreis von 30 Blöcken ein.
-
 ### MiniMaus (Mini V)
 Du wirst zu einer Maus: grauer Pelz, cremefarbener Bauch, rosa Pfoten, Schnurrhaare, Hasenzähne und ein
 Heldengürtel mit „M“. Dazu kommen **runde 3D-Ohren**, die zucken, und ein **langer rosa Schwanz**, der beim
@@ -210,7 +187,7 @@ Darin leben **sechs Supe-Jäger**: ganz normale Menschen in vier verschiedenen O
 rote Kappe), mit Helm oder Kappe, Weste, Taschen, Rucksack und einem **Scharfschützengewehr**, alles in 3D.
 * Sie jagen **jeden Spieler mit einer Kraft**, auch wenn er nur vorbeifliegt: Sie sehen bis zu 56 Blöcke weit, und sobald einer
   von ihnen dich sieht, **greift das ganze Lager an**. Spieler ohne Kraft lassen sie in Ruhe, außer sie werden angegriffen.
-* Ihre **V-Kugeln** durchschlagen jede Rüstung. Selbst Homelander und Black Adam spüren sie, wenn viele zugleich schießen.
+* Ihre **V-Kugeln** durchschlagen jede Rüstung. Selbst Homelander spürt sie, wenn viele zugleich schießen.
   Sie zielen nicht perfekt (je weiter weg, desto mehr Streuung), laufen seitlich und gehen auf Abstand.
 * Sie haben 22 Herzen und Rüstung, sind also etwas stärker als normale Mobs. Wenn du an einem Lager vorbeiziehst,
   solltest du es zerstören, sonst schießen sie dir hinterher. `/summon theboys:supe_hunter` ruft einen einzelnen Jäger.
@@ -226,8 +203,6 @@ Jeder Anzug hat Teile, die echt vom Körper abstehen und sich mit jeder Animatio
 - **The Deep:** Flossen an den Unterarmen und am Rücken, Kiemen an den Seiten
 - **Black Noir:** Helmvisier mit Linsen, Ohrstücke, Panzerplatten und das Katana
 - **Stormfront:** Bob-Frisur mit Volumen, Epauletten und der goldene Blitz
-- **Black Adam:** die Kapuze, der glühende Blitz in der Brust (er strahlt heller, wenn er seine Kraft benutzt),
-  mehrlagiger Gürtel und Armschienen
 
 ## Animationen
 

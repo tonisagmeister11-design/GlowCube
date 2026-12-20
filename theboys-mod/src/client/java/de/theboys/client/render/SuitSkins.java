@@ -28,6 +28,6 @@ public final class SuitSkins {
 	}
 
 	public static boolean hasCape(Power power) {
-		return power == Power.HOMELANDER || power == Power.STORMFRONT || power == Power.STARLIGHT || power == Power.BLACK_ADAM;
+		return power == Power.HOMELANDER || power == Power.STORMFRONT || power == Power.STARLIGHT;
 	}
 }
