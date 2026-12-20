@@ -46,6 +46,11 @@ jobs:
           p = re.sub(r'(?m)^fabric_api_version=.*$', 'fabric_api_version=' + api, p)
           open('gradle.properties', 'w').write(p)
           print('loader', loader, 'fabric-api', api)
+          games = [v['version'] + ('' if v.get('stable') else '*') for v in json.loads(get('https://meta.fabricmc.net/v2/versions/game')) if v['version'].startswith('26.')]
+          print('game versions:', games[:12])
+          print('all fabric-api for 26.4:', apis)
+          lm = get('https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml')
+          print('loom versions:', re.findall(r'<version>([^<]*)</version>', lm)[-8:])
           PY
           cat gradle.properties
           mkdir -p /tmp/out && cp gradle.properties /tmp/gradle.properties.resolved
