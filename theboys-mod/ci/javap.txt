@@ -1,9 +1,1 @@
-find Client[A-Za-z]*Registr
-find EntityRendererProvider
-net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext
-net.fabricmc.fabric.api.client.rendering.v1.level.LevelTranslucentRenderContext
-net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderPassRenderContext
-net.minecraft.core.registries.BuiltInRegistries | RENDER|BLOCK_ENTITY
-net.minecraft.core.registries.Registries | RENDER
-net.minecraft.client.renderer.entity.EntityRendererProvider
--p net.minecraft.client.renderer.entity.EntityRenderers | static
+net.minecraft.client.core.registries.BuiltInClientRegistries

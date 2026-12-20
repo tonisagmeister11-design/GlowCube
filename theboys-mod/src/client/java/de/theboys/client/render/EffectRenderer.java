@@ -17,7 +17,7 @@ import de.theboys.power.ActiveState;
 import de.theboys.power.Power;
 import de.theboys.power.PowerAttachments;
 import de.theboys.power.SoldierBoy;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -54,16 +54,8 @@ public final class EffectRenderer {
 	private EffectRenderer() {
 	}
 
-	public static void renderCollect(LevelRenderContext context) {
-		if (phase == 0) render(context);
-	}
-
-	public static void renderBeforeTranslucent(LevelRenderContext context) {
-		if (phase == 1) render(context);
-	}
-
-	public static void renderAfterTranslucentFeatures(LevelRenderContext context) {
-		if (phase == 2) render(context);
+	public static void renderCollect(LevelSubmitContext context) {
+		render(context);
 	}
 
 	/** Called every client tick: remembers where speedsters were, for the lightning trail. */
@@ -91,7 +83,7 @@ public final class EffectRenderer {
 		TRAILS.keySet().removeIf(id -> level.getEntity(id) == null);
 	}
 
-	public static void render(LevelRenderContext context) {
+	public static void render(LevelSubmitContext context) {
 		Minecraft mc = Minecraft.getInstance();
 		ClientLevel level = mc.level;
 		if (level == null) return;

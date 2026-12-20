@@ -33,10 +33,8 @@ public class TheBoysClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientState.reset());
 
 		ClientTickEvents.END_CLIENT_TICK.register(TheBoysClient::tick);
-		HudElementRegistry.addLast(TheBoys.id("hud"), HudOverlay::extract);
+		HudElementRegistry.addLast(TheBoys.id("hud"), g -> HudOverlay.extract(g, Minecraft.getInstance().getDeltaTracker()));
 		LevelRenderEvents.COLLECT_SUBMITS.register(EffectRenderer::renderCollect);
-		LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register(EffectRenderer::renderBeforeTranslucent);
-		LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(EffectRenderer::renderAfterTranslucentFeatures);
 	}
 
 	private static void onFx(Minecraft mc, FxPayload fx) {

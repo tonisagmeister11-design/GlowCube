@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -62,7 +61,7 @@ public final class HudOverlay {
 		g.fill(x - 4, y - 4, x + panelW, y + height, 0x88000000);
 		g.fill(x - 4, y - 4, x - 2, y + height, 0xFF000000 | power.color());
 		Identifier icon = TheBoys.id("textures/gui/power/" + power.id() + ".png");
-		g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y, 0f, 0f, 16, 16, 16, 16);
+		g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, icon, x, y, 0f, 0f, 16, 16, 16, 16);
 		g.text(font, Component.translatable(power.translationKey()), x + 20, y + 4, 0xFF000000 | power.color(), true);
 		y += 22;
 		for (int i = 0; i < 4; i++) {
