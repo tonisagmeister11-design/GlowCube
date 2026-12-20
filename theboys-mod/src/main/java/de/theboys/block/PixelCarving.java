@@ -74,7 +74,7 @@ public final class PixelCarving {
 		if (!found) return false;
 		BlockState original = be.original();
 		be.remove(x, y, z);
-		level.playSound(null, pos, original.getSoundType().getHitSound(), SoundSource.BLOCKS, 0.25f, 1.9f);
+		original.getSounds(level).hitSound().ifPresent(h -> level.playSound(null, pos, h.value(), SoundSource.BLOCKS, 0.25f, 1.9f));
 		if (be.isEmpty()) {
 			level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
 			if (!creative) {

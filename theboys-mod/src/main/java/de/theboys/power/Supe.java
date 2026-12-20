@@ -94,7 +94,7 @@ public final class Supe {
 			level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.NETHER_WART_BLOCK.defaultBlockState()), pos.x, pos.y, pos.z, (int) (12 * strength), 0.4, 0.5, 0.4, 0.5);
 			ModNetworking.sendFx(level, pos, new FxPayload(FxPayload.GORE, -1, (float) pos.x, (float) pos.y, (float) pos.z, strength, 0, 0));
 			sound(level, pos, SoundEvents.SLIME_DEATH, 1.2f, 0.6f);
-			sound(level, pos, SoundEvents.HONEY_BLOCK_BREAK, 1.5f, 0.5f);
+			SoundEvents.HONEY_BLOCK.breakSound().ifPresent(h -> sound(level, pos, h, 1.5f, 0.5f));
 		}
 	}
 

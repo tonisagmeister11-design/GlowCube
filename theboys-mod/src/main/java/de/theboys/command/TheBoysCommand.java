@@ -12,7 +12,7 @@ import de.theboys.power.PowerAttachments;
 import de.theboys.power.PowerManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,13 +28,15 @@ public final class TheBoysCommand {
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("theboys")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.requires(Commands.hasPermission(Permissions.COMMANDS_GAMEMASTER))
 				.then(Commands.literal("power")
 						.then(Commands.literal("set")
 								.then(Commands.argument("targets", EntityArgument.players())
 										.then(Commands.argument("power", StringArgumentType.word())
-												.suggests((ctx, b) -> SharedSuggestionProvider.suggest(
-														java.util.Arrays.stream(Power.values()).map(Power::id), b))
+												.suggests((ctx, b) -> {
+													for (Power p : Power.values()) b.suggest(p.id());
+													return b.buildFuture();
+												})
 												.executes(TheBoysCommand::set))))
 						.then(Commands.literal("clear")
 								.then(Commands.argument("targets", EntityArgument.players())
