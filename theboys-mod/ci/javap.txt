@@ -1,7 +1,10 @@
-find block/sounds
-net.minecraft.world.level.block.sounds.BlockSoundCollection
-net.minecraft.world.level.block.sounds.BlockSoundSet
-net.minecraft.world.level.block.sounds.BlockSoundSets
-net.minecraft.server.permissions.Permissions
-net.minecraft.server.permissions.PermissionCheck
-net.minecraft.world.level.block.state.BlockBehaviour$BlockStateBase | getSounds
+find EntityRendererRegistry
+find LevelRenderContext
+find LevelRenderEvents
+find RenderPipelines
+find BlockEntityRenderer
+find HudElement
+net.minecraft.client.renderer.blockentity.BlockEntityRenderers
+net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
+net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement
+net.minecraft.client.gui.GuiGraphicsExtractor | blit
