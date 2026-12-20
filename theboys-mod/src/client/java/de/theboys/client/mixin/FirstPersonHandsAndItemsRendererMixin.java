@@ -26,7 +26,7 @@ import net.minecraft.world.item.ItemStack;
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonHandsAndItemsRendererMixin {
 	@Shadow
-	private void renderPlayerArm(PoseStack poseStack, SubmitNodeCollector collector, int light, float equippedProgress, float swingProgress, HumanoidArm arm, PlayerRenderState player) {
+	private void submitPlayerArm(PoseStack poseStack, SubmitNodeCollector collector, int light, float equippedProgress, float swingProgress, InteractionHand hand, HumanoidArm arm, PlayerRenderState player) {
 	}
 
 	@Inject(method = "submitArmWithItem", at = @At("HEAD"))
@@ -49,7 +49,8 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
 		poseStack.pushPose();
 		poseStack.translate(0.18f * move * side, -0.05f * move, -0.05f * move);
 		poseStack.mulPose(new Matrix4f().rotation(Axis.ZP.rotationDegrees(-12f * move * side)));
-		renderPlayerArm(poseStack, collector, light, 1f - move, 0f, side > 0 ? HumanoidArm.LEFT : HumanoidArm.RIGHT, player);
+		submitPlayerArm(poseStack, collector, light, 1f - move, 0f, hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND,
+				side > 0 ? HumanoidArm.LEFT : HumanoidArm.RIGHT, player);
 		poseStack.popPose();
 
 		// the syringe swings over to the forearm: turn it around the spot where it is normally held
