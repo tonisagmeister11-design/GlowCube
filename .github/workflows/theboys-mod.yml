@@ -42,6 +42,9 @@ jobs:
           api = apis[-1]
           p = open('gradle.properties').read()
           p = re.sub(r'(?m)^minecraft_version=.*$', 'minecraft_version=26.4', p)
+          lm0 = get('https://maven.fabricmc.net/net/fabricmc/fabric-loom/maven-metadata.xml')
+          loom = [v for v in re.findall(r'<version>([^<]*)</version>', lm0) if re.fullmatch(r'\\d+\\.\\d+(\\.\\d+)?', v)][-1]
+          p = re.sub(r'(?m)^loom_version=.*$', 'loom_version=' + loom, p)
           p = re.sub(r'(?m)^loader_version=.*$', 'loader_version=' + loader, p)
           p = re.sub(r'(?m)^fabric_api_version=.*$', 'fabric_api_version=' + api, p)
           open('gradle.properties', 'w').write(p)
