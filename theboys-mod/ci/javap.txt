@@ -1,1 +1,15 @@
-
+-p net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer | renderPlayerArm|submitArmWithItem
+-p net.minecraft.client.Camera | update|setupPerspective|setRotation|setPosition|isDetached
+-p net.minecraft.client.renderer.entity.EntityRenderDispatcher | shouldRender
+-p net.minecraft.client.multiplayer.MultiPlayerGameMode | DestroyBlock
+-p net.minecraft.client.Minecraft | shouldEntityAppearGlowing
+-p net.minecraft.client.player.AbstractClientPlayer | getSkin|getFieldOfViewModifier
+-p net.minecraft.server.network.ServerGamePacketListenerImpl | shouldCheckPlayerMovement
+-p net.minecraft.client.renderer.entity.AgeableMobRenderer | Model
+-p net.minecraft.client.renderer.entity.LivingEntityRenderer | setupRotations|addLayer|scale
+-p net.minecraft.client.model.geom.ModelPart | cubes|children
+-p net.minecraft.world.entity.Entity | invulnerableTime
+-p net.minecraft.world.level.Level | setBlock
+-p net.minecraft.client.renderer.entity.EntityRenderer | extractRenderState
+-p net.minecraft.client.renderer.entity.player.AvatarRenderer | extractRenderState|setupRotations
+-p net.minecraft.client.model.player.PlayerModel | setupAnim
