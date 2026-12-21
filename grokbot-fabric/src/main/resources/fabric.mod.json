@@ -3,7 +3,7 @@
 	"id": "grokbot",
 	"version": "${version}",
 	"name": "GrokBot",
-	"description": "KI-Helfer mit Grok (xAI): Strg rechts druecken und sagen, was er farmen soll - Holz, Stein, Eisen, Diamanten ...",
+	"description": "KI-Helfer mit Grok (xAI): Strg rechts drücken und sagen, was er farmen soll – Holz, Stein, Eisen, Diamanten …",
 	"authors": [
 		"GlowCube"
 	],
@@ -22,6 +22,5 @@
 	},
 	"mixins": [
 		"grokbot.mixins.json"
-	],
-	"icon": "assets/grokbot/icon.png"
+	]
 }
