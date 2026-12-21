@@ -21,8 +21,12 @@ public final class BotConfig {
 	public String model = "auto";
 	/** API-Basisadresse, OpenAI-kompatibel. */
 	public String baseUrl = "https://api.groq.com/openai/v1";
-	/** Suchradius in Chunks für Blöcke. */
-	public int scanChunks = 4;
+	/** Suchradius in Chunks für Blöcke. 0 = automatisch (Sichtweite, höchstens 12 Chunks). */
+	public int scanChunks = 0;
+	/** Bei vollem Inventar wertlose Blöcke (Erde, Stein, Kies ...) wegwerfen, um Erze aufzusammeln. */
+	public boolean dropJunk = true;
+	/** Version der Datei, damit alte Standardwerte angepasst werden können. */
+	public int configVersion = 2;
 	/** Bei so wenig Herzen (halbe Herzen) haelt der Bot an. */
 	public int minHealth = 8;
 	/** KI-Antworten auch im Chat anzeigen (nur für dich sichtbar). */
@@ -43,7 +47,12 @@ public final class BotConfig {
 					if (c.model == null || c.model.isBlank()) c.model = "auto";
 					if (c.baseUrl == null || c.baseUrl.isBlank()) c.baseUrl = "https://api.groq.com/openai/v1";
 					if (c.apiKey == null) c.apiKey = "";
-					c.scanChunks = Math.max(1, Math.min(8, c.scanChunks));
+					if (c.configVersion < 2) {
+						c.scanChunks = 0; // früher fest 4 Chunks, jetzt die ganze Sichtweite
+						c.dropJunk = true;
+						c.configVersion = 2;
+					}
+					c.scanChunks = Math.max(0, Math.min(16, c.scanChunks));
 					return c;
 				}
 			}

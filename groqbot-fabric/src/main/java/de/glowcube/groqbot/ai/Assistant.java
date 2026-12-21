@@ -55,6 +55,8 @@ public final class Assistant {
 			   - "item": Item-ID, die gezählt wird (z.B. "minecraft:diamond" bei Diamanterz, "minecraft:raw_iron" bei Eisenerz,
 			     "minecraft:cobblestone" bei Stein). null = abgebaute Blöcke zählen (gut für Holz).
 			   - "count": wie viele (Standard: Holz 32, Stein 64, Kohle 32, Eisen 16, Gold 8, Diamanten 5, sonst 16).
+			   - Der Bot sieht alle Erze in den geladenen Chunks (Sichtweite) und gräbt direkt hin, auch tief nach unten.
+			     Ist das Inventar voll, wirft er wertlosen Kram (Erde, Kies, Stein ...) weg.
 			   - "y": Höhe, auf der gegraben wird, wenn nichts in Sicht ist (Diamant/Redstone -58, Gold -16, Lapis 0,
 			     Eisen 16, Kohle 45, Kupfer 48, Smaragd 100 (Berge), antiker Schutt 15 im Nether). null für Holz/Oberflaeche.
 			   Nuetzliche Tags: #minecraft:logs (alles Holz), #minecraft:oak_logs, #minecraft:birch_logs, #minecraft:spruce_logs,

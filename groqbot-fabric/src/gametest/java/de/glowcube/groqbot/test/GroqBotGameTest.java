@@ -238,6 +238,35 @@ public class GroqBotGameTest implements FabricClientGameTest {
 			ctx.setScreen(() -> null);
 			sp.getServer().runCommand("difficulty peaceful");
 
+			// 9) Diamant tief unten + Inventar voller Kram: Treppe runter, Kram wegwerfen, Diamant einsammeln
+			f = sp.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().getFirst().blockPosition());
+			int dx9 = f.getX(), dz9 = f.getZ();
+			for (String c : new String[] {
+					"fill " + (dx9 - 10) + " -63 " + (dz9 - 10) + " " + (dx9 + 10) + " -30 " + (dz9 + 10) + " minecraft:stone",
+					"fill " + (dx9 - 10) + " -29 " + (dz9 - 10) + " " + (dx9 + 10) + " -20 " + (dz9 + 10) + " minecraft:air",
+					"setblock " + (dx9 + 6) + " -57 " + (dz9 + 2) + " minecraft:diamond_ore",
+					"tp @a " + dx9 + " -29 " + dz9,
+					"clear @a",
+					"item replace entity @a container.0 with minecraft:iron_pickaxe",
+			}) sp.getServer().runCommand(c);
+			for (int i = 1; i < 36; i++) {
+				String junk = i < 21 ? "minecraft:dirt" : i < 31 ? "minecraft:cobblestone" : "minecraft:gravel";
+				sp.getServer().runCommand("item replace entity @a container." + i + " with " + junk + " 64");
+			}
+			sp.getConnection().waitForClientboundPackets();
+			ctx.waitTicks(10);
+			ctx.runOnClient(mc -> Assistant.handleAnswer("""
+					{"reply":"Ich hole dir einen Diamanten.","replace":true,
+					 "tasks":[{"type":"mine","label":"1 Diamant","blocks":["#minecraft:diamond_ores"],"item":"minecraft:diamond","count":1,"y":-58}]}"""));
+			t = ctx.waitFor(mc -> !Bot.INSTANCE.isActive(), 20 * 180);
+			int dia9 = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.DIAMOND));
+			int dirt9 = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.DIRT));
+			int cob9 = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.COBBLESTONE));
+			int y9 = ctx.computeOnClient(mc -> mc.player.blockPosition().getY());
+			LOG.info("Tief-Test: Diamanten={} Erde={} Bruchstein={} Hoehe={} nach {} Ticks", dia9, dirt9, cob9, y9, t);
+			if (dia9 < 1) throw new AssertionError("Kein Diamant (Inventar voll / zu tief?)");
+			if (dirt9 >= 20 * 64) throw new AssertionError("Kein Kram weggeworfen");
+
 			// Menue oeffnen und Bildschirmfoto
 			ctx.setScreen(GroqScreen::new);
 			ctx.waitTicks(10);

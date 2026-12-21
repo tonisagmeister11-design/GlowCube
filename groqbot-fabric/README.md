@@ -13,7 +13,7 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 1. [Fabric Loader](https://fabricmc.net/use/installer/) für **Minecraft 26.4** installieren (Loader 0.20.1 oder neuer).
 2. [Fabric API](https://modrinth.com/mod/fabric-api) für 26.4 in den `mods`-Ordner legen.
 3. Die fertige Mod als ZIP von der [Download-Seite](https://claude.ai/artifact/8X4z1VTxhWEiPPuXj1fStT) laden, entpacken und
-   `groqbot-1.2.0.jar` ebenfalls in den `mods`-Ordner legen.
+   `groqbot-1.3.0.jar` ebenfalls in den `mods`-Ordner legen.
 4. Minecraft mit dem Fabric-Profil starten. Du brauchst **Java 25** (der Minecraft-Launcher bringt das mit).
 
 ## Benutzung
@@ -41,8 +41,18 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
   Tiefenschiefer-Erze werden automatisch mitgenommen.
 * **Wege finden** mit A*-Suche: Er läuft, steigt Stufen hoch, springt bis zu 3 Blöcke runter, gräbt Tunnel
   und gräbt senkrecht nach unten.
-* **Erze suchen**: Sieht er nichts, gräbt er auf die passende Höhe (Diamanten −58, Eisen 16, Kohle 45 …)
-  und tunnelt dort weiter, bis er etwas findet.
+* **Erze finden ohne Suchen**: Der Server schickt deinem Minecraft alle Blöcke der geladenen Chunks, auch die
+  unter der Erde. Der Bot durchsucht deshalb den ganzen Bereich deiner Sichtweite (bis 12 Chunks, also rund
+  190 Blöcke in jede Richtung) und weiß sofort, wo das nächste Erz liegt – wie ein Röntgenblick.
+* **Direkt in die Tiefe**: Liegt das Erz tief unten, gräbt er eine Treppe (1 vor, 1 runter) genau in seine Richtung,
+  statt oben herumzulaufen. Die Treppe weicht Lava, Wasser und Löchern aus.
+* **Beste Höhe**: Ist in der Sichtweite nichts, gräbt er auf die beste Höhe (Diamanten −58, Eisen 16,
+  Kohle 45 …) und tunnelt dort weiter, bis er etwas findet.
+* **Kram wegwerfen**: Ist das Inventar voll, während er Erze holt, wirft er die wertlosesten Stapel weg
+  (zuerst Erde, Kies, Granit, Diorit, Andesit, Tuffstein …, Bruchstein zuletzt) und sammelt das Erz ein.
+  Einen Stapel Bruchstein behält er für Steinwerkzeuge. Den weggeworfenen Kram sammelt er nicht wieder auf.
+* **Wie viele**: Du kannst immer sagen, wie viele du willst („hol mir 5 Diamanten“). Er hört auf, wenn er
+  so viele zusätzlich im Inventar hat.
 * **Werkzeug wählen**: Er nimmt das beste Werkzeug aus der Hotbar und holt es bei Bedarf aus dem Inventar.
   Fehlt das richtige Werkzeug (z. B. für Diamanten mindestens eine Eisenspitzhacke), sagt er Bescheid.
 * **Drops einsammeln** und **anhalten**, wenn das Inventar voll wird.
@@ -90,7 +100,8 @@ Das passiert automatisch, solange der Bot einen Auftrag hat – Groq wird dafür
 
 ### Was er (noch) nicht kann
 
-Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), gezielt Monster jagen und Truhen benutzen.
+Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), gezielt Monster jagen, Truhen benutzen und den Seed einer Welt
+herausfinden.
 Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann auch.
 
 ## Einstellungen (`config/groqbot.json`)
@@ -100,7 +111,8 @@ Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann a
 | `apiKey` | – | dein Groq-Key (wird nur lokal gespeichert) |
 | `model` | `auto` | `auto` nimmt das beste Chat-Modell, das dein Key nutzen darf (zuerst `openai/gpt-oss-120b`); oder fest eintragen |
 | `baseUrl` | `https://api.groq.com/openai/v1` | OpenAI-kompatible Adresse |
-| `scanChunks` | `4` | Suchradius in Chunks (1–8) |
+| `scanChunks` | `0` | Suchradius in Chunks (1–16), `0` = deine Sichtweite (höchstens 12) |
+| `dropJunk` | `true` | bei vollem Inventar wertlosen Kram wegwerfen, um Erze einzusammeln |
 | `minHealth` | `8` | bei so wenig Leben (halbe Herzen) macht der Bot eine Pause zum Erholen |
 | `echoToChat` | `true` | Antworten zusätzlich im Chat anzeigen (nur für dich sichtbar) |
 
@@ -114,10 +126,10 @@ Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann a
 
 ```bash
 cd groqbot-fabric
-./gradlew build          # Ergebnis: build/libs/groqbot-1.2.0.jar (Java 25 nötig)
+./gradlew build          # Ergebnis: build/libs/groqbot-1.3.0.jar (Java 25 nötig)
 ```
 
-Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft acht Abläufe:
+Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft neun Abläufe:
 
 1. 12 Holz farmen.
 2. Groq-Antwort „crafte eine Holzspitzhacke“ auswerten: Bretter, Stöcke, Werkbank aufstellen und wieder abbauen.
@@ -128,6 +140,8 @@ Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft acht Abläu
 7. Hunger ohne Essen: Der Bot jagt Kühe, isst und fällt danach weiter Holz.
 8. Pause-Menü (Escape) offen: Der Bot fällt trotzdem einen Baum, craftet an der Werkbank eine Spitzhacke und isst.
    Das Spiel läuft dabei weiter, das Menü bleibt offen.
+9. Diamant 27 Blöcke tief, Inventar voll mit Erde, Bruchstein und Kies: Der Bot wirft Erde weg, gräbt eine Treppe
+   runter und holt den Diamanten.
 
 ```bash
 ./gradlew runClientGameTest

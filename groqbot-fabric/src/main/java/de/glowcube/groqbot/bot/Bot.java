@@ -190,6 +190,7 @@ public final class Bot {
 		path = null;
 		target = null;
 		miningPos = null;
+		dropSlots.clear();
 		blacklist.clear();
 		ignoredItems.clear();
 		itemTries.clear();
@@ -341,7 +342,12 @@ public final class Bot {
 			finishTask("Fertig: " + t.label + " (" + have + "/" + t.count + ")");
 			return;
 		}
+		if (!dropSlots.isEmpty()) {
+			tickDrop(p);
+			return;
+		}
 		if (inventoryFull(p, t)) {
+			if (planJunkDrop(p, t)) return;
 			stop("Mein Inventar ist voll (" + have + "/" + t.count + "). Mach Platz, dann mache ich weiter.");
 			return;
 		}
@@ -360,7 +366,7 @@ public final class Bot {
 
 	private void findTarget(LocalPlayer p, ClientLevel level, Task.Mine t) {
 		BlockPos feet = feet(p);
-		List<BlockPos> cands = BlockScan.find(level, feet, BotConfig.get().scanChunks, t.blocks, blacklist, 64);
+		List<BlockPos> cands = BlockScan.find(level, feet, scanRadius(), t.blocks, blacklist, 64);
 		for (BlockPos c : cands) {
 			BlockState s = level.getBlockState(c);
 			if (!WorldUtil.canBreak(level, c)) { // z.B. Lava daneben
@@ -380,6 +386,11 @@ public final class Bot {
 			if (inReach(p, c)) {
 				phase = Phase.MINE;
 				mineTicks = 0;
+				return;
+			}
+			// Liegt das Ziel tief unter uns, erst auf einer Treppe in Richtung Ziel runtergraben
+			if (feet.getY() - c.getY() > 6 && startDescent(p, level, c.getY() + 1, c.getX() + 0.5, c.getZ() + 0.5)) {
+				status = t.label + ": grabe runter zu " + s.getBlock().getName().getString() + " (Höhe " + c.getY() + ")";
 				return;
 			}
 			double d = Math.sqrt(c.distSqr(feet));
@@ -407,6 +418,11 @@ public final class Bot {
 		}
 		BlockPos feet = feet(p);
 		status = t.label + ": suche ...";
+		if (t.targetY != null && feet.getY() - t.targetY > 2) {
+			status = t.label + ": grabe auf die beste Höhe " + t.targetY;
+			double fx = feet.getX() + exploreDir.getStepX() * 1000.0, fz = feet.getZ() + exploreDir.getStepZ() * 1000.0;
+			if (startDescent(p, level, t.targetY, fx, fz)) return;
+		}
 		if (t.targetY != null && Math.abs(feet.getY() - t.targetY) > 2) {
 			int ty = t.targetY;
 			status = t.label + ": grabe auf Höhe " + ty;
@@ -480,6 +496,7 @@ public final class Bot {
 		double bestScore = Double.MAX_VALUE;
 		for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(center, center).inflate(6, 4, 6))) {
 			if (!e.isAlive() || ignoredItems.contains(e.getId())) continue;
+			if (t.item != null && !isJunk(t.item) && isJunk(e.getItem().getItem())) continue; // Kram liegen lassen
 			double score = e.distanceToSqr(p);
 			if (t.item != null && e.getItem().is(t.item)) score -= 10000; // das Gesuchte zuerst
 			if (score < bestScore) {
@@ -1499,6 +1516,142 @@ public final class Bot {
 		ChatLog.bot(msg);
 		releaseKeys();
 		endTask();
+	}
+
+	// ------------------------------------------------------------------ Treppe nach unten
+
+	/** Suchradius: Einstellung, sonst die Sichtweite (alles, was der Client kennt), höchstens 12 Chunks. */
+	private static int scanRadius() {
+		int cfg = BotConfig.get().scanChunks;
+		if (cfg > 0) return cfg;
+		return Math.clamp(Minecraft.getInstance().options.getEffectiveRenderDistance(), 4, 12);
+	}
+
+	/**
+	 * Gräbt eine Treppe (1 vor, 1 runter) in Richtung (towardX, towardZ) bis auf Höhe targetY.
+	 * Viel schneller und sicherer als die Wegsuche, die lieber oben herumläuft. Meidet Lava, Wasser und Löcher.
+	 */
+	private boolean startDescent(LocalPlayer p, ClientLevel level, int targetY, double towardX, double towardZ) {
+		BlockPos cur = feet(p);
+		int steps = Math.min(cur.getY() - targetY, 32);
+		if (steps < 2) return false;
+		double dx = towardX - (cur.getX() + 0.5), dz = towardZ - (cur.getZ() + 0.5);
+		Direction dir = Math.abs(dx) < 0.5 && Math.abs(dz) < 0.5 ? exploreDir
+				: Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
+		List<BlockPos> list = new java.util.ArrayList<>();
+		BlockPos prev = cur;
+		int turns = 0;
+		while (list.size() < steps) {
+			// unterwegs zur Seite schwenken, wenn das Ziel seitlich liegt (bleibt eine gerade Treppe pro Achse)
+			BlockPos next = prev.relative(dir).below();
+			if (descentStepSafe(level, prev, next)) {
+				list.add(next);
+				prev = next;
+				turns = 0;
+				continue;
+			}
+			if (++turns > 3) break;
+			dir = dir.getClockWise();
+		}
+		if (list.isEmpty()) return false;
+		final int ty = targetY;
+		goal = new PathFinder.Goal() {
+			public boolean reached(int x, int y, int z) {
+				return y <= ty + 1;
+			}
+
+			public double heuristic(int x, int y, int z) {
+				return Math.max(0, y - ty) * PathFinder.walkCost();
+			}
+		};
+		search = null;
+		purpose = Purpose.EXPLORE;
+		partialOk = true;
+		path = list;
+		pathIndex = 0;
+		pathStart = cur;
+		nodeTicks = 0;
+		phase = Phase.FOLLOW;
+		debug("Treppe runter: {} Stufen Richtung {} bis Höhe {}", list.size(), dir, targetY);
+		return true;
+	}
+
+	/** Darf man von prev schräg nach unten auf next gehen? Alle drei Blöcke abbaubar, fester Boden, nichts Gefährliches. */
+	private static boolean descentStepSafe(ClientLevel level, BlockPos prev, BlockPos next) {
+		BlockPos col = new BlockPos(next.getX(), prev.getY(), next.getZ());
+		for (BlockPos b : new BlockPos[] {col.above(), col, next}) {
+			BlockState s = level.getBlockState(b);
+			if (!s.getFluidState().isEmpty() || WorldUtil.isDangerous(s)) return false;
+			if (!WorldUtil.passable(level, b) && !WorldUtil.canBreak(level, b)) return false;
+		}
+		return WorldUtil.canStandOn(level, next.below());
+	}
+
+	// ------------------------------------------------------------------ Kram wegwerfen
+
+	/** Wertloses Zeug, das der Bot bei vollem Inventar wegwirft - das Unwichtigste zuerst. */
+	private static final List<Item> JUNK = List.of(
+			Items.DIRT, Items.COARSE_DIRT, Items.ROOTED_DIRT, Items.GRAVEL, Items.NETHERRACK, Items.TUFF,
+			Items.GRANITE, Items.DIORITE, Items.ANDESITE, Items.CALCITE, Items.DRIPSTONE_BLOCK, Items.POINTED_DRIPSTONE,
+			Items.SMOOTH_BASALT, Items.SAND, Items.RED_SAND, Items.SANDSTONE, Items.FLINT, Items.ROTTEN_FLESH,
+			Items.MOSS_BLOCK, Items.MUD, Items.CLAY_BALL, Items.DEEPSLATE, Items.STONE, Items.COBBLED_DEEPSLATE,
+			Items.COBBLESTONE);
+	private final Deque<Integer> dropSlots = new ArrayDeque<>();
+	private int dropWait;
+
+	private static boolean isJunk(Item it) {
+		return JUNK.contains(it);
+	}
+
+	/** Inventar voll: wertlose Stapel zum Wegwerfen auswählen. true = es wird geworfen. */
+	private boolean planJunkDrop(LocalPlayer p, Task.Mine t) {
+		if (!BotConfig.get().dropJunk || t.item == null || isJunk(t.item)) return false;
+		if (p.containerMenu != p.inventoryMenu) return false;
+		Inventory inv = p.getInventory();
+		// eine Stapel Bruchstein behalten (für Steinwerkzeuge)
+		int cobbleStacks = 0;
+		for (int i = 0; i < 36; i++) {
+			ItemStack st = inv.getItem(i);
+			if (st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE)) cobbleStacks++;
+		}
+		List<Integer> slots = new java.util.ArrayList<>();
+		for (Item junk : JUNK) {
+			for (int i = 0; i < 36; i++) {
+				ItemStack st = inv.getItem(i);
+				if (!st.is(junk)) continue;
+				if ((junk == Items.COBBLESTONE || junk == Items.COBBLED_DEEPSLATE) && cobbleStacks <= 1) continue;
+				if (junk == Items.COBBLESTONE || junk == Items.COBBLED_DEEPSLATE) cobbleStacks--;
+				slots.add(i);
+			}
+		}
+		if (slots.isEmpty()) return false;
+		// gleich ein paar Plätze frei machen, nicht nur einen
+		int n = Math.min(slots.size(), 4);
+		java.util.Map<String, Integer> names = new java.util.LinkedHashMap<>();
+		for (int k = 0; k < n; k++) {
+			ItemStack st = inv.getItem(slots.get(k));
+			names.merge(st.getHoverName().getString(), st.getCount(), Integer::sum);
+			dropSlots.add(slots.get(k));
+		}
+		StringBuilder sb = new StringBuilder();
+		names.forEach((name, cnt) -> sb.append(sb.isEmpty() ? "" : ", ").append(cnt).append("x ").append(name));
+		ChatLog.bot("Inventar voll - ich werfe Kram weg: " + sb);
+		// nach hinten drehen, damit der Kram nicht vor den Füßen liegt
+		wantYaw = p.getYRot() + 180f;
+		wantPitch = 10f;
+		snapLook(p);
+		dropWait = 2; // erst muss der Server die neue Blickrichtung kennen
+		status = "werfe Kram weg";
+		return true;
+	}
+
+	private void tickDrop(LocalPlayer p) {
+		status = "werfe Kram weg";
+		wantLook = false;
+		if (dropWait-- > 0) return;
+		int slot = dropSlots.poll();
+		int menuSlot = slot < 9 ? 36 + slot : slot; // Hotbar liegt im Spielerinventar-Menü auf 36..44
+		Minecraft.getInstance().gameMode.handleContainerInput(p.inventoryMenu.containerId, menuSlot, 1, ContainerInput.THROW, p);
 	}
 
 	// ------------------------------------------------------------------ Abbauen
