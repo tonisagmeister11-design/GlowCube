@@ -3,7 +3,9 @@
 	"package": "de.glowcube.groqbot.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"MinecraftMixin"
+		"MinecraftMixin",
+		"GuiMixin",
+		"MenuScreensMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

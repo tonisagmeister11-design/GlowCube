@@ -13,7 +13,7 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 1. [Fabric Loader](https://fabricmc.net/use/installer/) für **Minecraft 26.4** installieren (Loader 0.20.1 oder neuer).
 2. [Fabric API](https://modrinth.com/mod/fabric-api) für 26.4 in den `mods`-Ordner legen.
 3. Die fertige Mod als ZIP von der [Download-Seite](https://claude.ai/artifact/8X4z1VTxhWEiPPuXj1fStT) laden, entpacken und
-   `groqbot-1.1.0.jar` ebenfalls in den `mods`-Ordner legen.
+   `groqbot-1.2.0.jar` ebenfalls in den `mods`-Ordner legen.
 4. Minecraft mit dem Fabric-Profil starten. Du brauchst **Java 25** (der Minecraft-Launcher bringt das mit).
 
 ## Benutzung
@@ -26,7 +26,12 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 * Dann unten reinschreiben, was der Bot tun soll, und **Enter** drücken.
 * Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten, Spitzhacke, Essen** starten sofort einen Auftrag. Dafür braucht es
   keine KI und keinen Key. „Spitzhacke“ craftet die beste, für die das Material da ist.
-* Während ein Menü offen ist, macht der Bot Pause.
+* **Der Bot spielt im Hintergrund weiter**: Drückst du Escape, öffnest das GroqBot-Menü oder den Chat oder wechselst
+  du mit Alt+Tab in ein anderes Fenster, arbeitet er weiter. Das Spiel wird nicht angehalten, solange er einen Auftrag
+  hat. Er kann dabei alles: laufen, abbauen, craften (auch an der Werkbank, ohne dein Menü zu schließen), essen
+  und kämpfen. Erst wenn alle Aufträge erledigt sind, pausiert das Spiel wie gewohnt.
+  Nur wenn du selbst dein Inventar oder eine Truhe offen hast, wartet er, damit ihr euch nicht in die Quere kommt.
+  Minecraft muss dafür laufen: Wenn du das Spiel ganz schließt, hört auch der Bot auf.
 
 ![Einstellungen](docs/einstellungen.png)
 
@@ -109,10 +114,10 @@ Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann a
 
 ```bash
 cd groqbot-fabric
-./gradlew build          # Ergebnis: build/libs/groqbot-1.1.0.jar (Java 25 nötig)
+./gradlew build          # Ergebnis: build/libs/groqbot-1.2.0.jar (Java 25 nötig)
 ```
 
-Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft sieben Abläufe:
+Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft acht Abläufe:
 
 1. 12 Holz farmen.
 2. Groq-Antwort „crafte eine Holzspitzhacke“ auswerten: Bretter, Stöcke, Werkbank aufstellen und wieder abbauen.
@@ -121,6 +126,8 @@ Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft sieben Abl�
 5. Mit leerem Inventar 3 Leitern craften: Der Bot fällt erst eine Birke.
 6. Beim Holzfällen greift ein Zombie an: Der Bot holt das Schwert aus dem Inventar, besiegt ihn und fällt weiter Holz.
 7. Hunger ohne Essen: Der Bot jagt Kühe, isst und fällt danach weiter Holz.
+8. Pause-Menü (Escape) offen: Der Bot fällt trotzdem einen Baum, craftet an der Werkbank eine Spitzhacke und isst.
+   Das Spiel läuft dabei weiter, das Menü bleibt offen.
 
 ```bash
 ./gradlew runClientGameTest
@@ -142,4 +149,5 @@ Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft sieben Abl�
 | `bot/TaskFactory.java` | Block-/Item-Namen → Auftrag |
 | `bot/Recipes.java` | Rezeptbuch lesen, Zutaten planen, welche Spitzhacke |
 | `gui/GroqScreen.java`, `gui/SettingsScreen.java` | Menüs |
+| `mixin/*` | Abbauen ohne Maustaste, Spiel läuft bei offenem Menü weiter, Werkbank ohne Fenster |
 | `mixin/MinecraftMixin.java` | lässt den Bot abbauen, ohne dass Vanilla abbricht |

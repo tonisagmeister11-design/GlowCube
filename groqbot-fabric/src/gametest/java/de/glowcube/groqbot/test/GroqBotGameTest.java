@@ -199,6 +199,43 @@ public class GroqBotGameTest implements FabricClientGameTest {
 			LOG.info("Hunger-Test: Hunger={} rohes Rind={} Kuehe uebrig={} Birke={} nach {} Ticks", food, beef, cowsLeft, birch, t);
 			if (food <= 8) throw new AssertionError("Nichts gegessen, Hunger=" + food);
 			if (birch < 3) throw new AssertionError("Nach dem Jagen nicht weitergemacht: " + birch);
+
+			// 8) Escape gedrückt (Pause-Menü offen): Bot spielt weiter - Baum fällen, Werkbank, Spitzhacke, essen
+			f = sp.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().getFirst().blockPosition());
+			int ex = f.getX(), ey = f.getY(), ez = f.getZ();
+			for (String c : new String[] {
+					"time set day",
+					"clear @a",
+					"kill @e[type=minecraft:cow]",
+					"fill " + (ex - 10) + " " + (ey - 1) + " " + (ez - 10) + " " + (ex + 10) + " " + (ey - 1) + " " + (ez + 10) + " minecraft:stone",
+					"fill " + (ex - 10) + " " + ey + " " + (ez - 10) + " " + (ex + 10) + " " + (ey + 8) + " " + (ez + 10) + " minecraft:air",
+					"fill " + (ex + 5) + " " + ey + " " + (ez - 4) + " " + (ex + 5) + " " + (ey + 4) + " " + (ez - 4) + " minecraft:oak_log",
+					"give @a minecraft:bread 3",
+			}) sp.getServer().runCommand(c);
+			sp.getServer().runOnServer(sv -> {
+				var pl = sv.getPlayerList().getPlayers().getFirst();
+				pl.getFoodData().setFoodLevel(10);
+				pl.getFoodData().setSaturation(0);
+			});
+			sp.getConnection().waitForClientboundPackets();
+			ctx.waitTicks(5);
+			ctx.setScreen(() -> new net.minecraft.client.gui.screens.PauseScreen(true));
+			ctx.waitTicks(5);
+			ctx.runOnClient(mc -> Bot.INSTANCE.enqueue(List.of(de.glowcube.groqbot.bot.Task.Craft.of(Items.WOODEN_PICKAXE, 1)), true));
+			ctx.waitTicks(20);
+			boolean pausedDuring = ctx.computeOnClient(mc -> mc.isPaused());
+			t = ctx.waitFor(mc -> !Bot.INSTANCE.isActive(), 20 * 180);
+			int pick8 = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.WOODEN_PICKAXE));
+			int food8 = ctx.computeOnClient(mc -> mc.player.getFoodData().getFoodLevel());
+			String screen8 = ctx.computeOnClient(mc -> String.valueOf(mc.gui.screen() == null ? null : mc.gui.screen().getClass().getSimpleName()));
+			boolean pausedAfter = ctx.computeOnClient(mc -> mc.isPaused());
+			LOG.info("Escape-Test: Spitzhacke={} Hunger={} Menue={} pausiert waehrend={} danach={} nach {} Ticks",
+					pick8, food8, screen8, pausedDuring, pausedAfter, t);
+			if (pausedDuring) throw new AssertionError("Spiel war pausiert, obwohl der Bot arbeitet");
+			if (pick8 < 1) throw new AssertionError("Mit offenem Pause-Menue keine Spitzhacke gecraftet");
+			if (food8 <= 10) throw new AssertionError("Mit offenem Pause-Menue nicht gegessen");
+			if (!"PauseScreen".equals(screen8)) throw new AssertionError("Pause-Menue wurde geschlossen: " + screen8);
+			ctx.setScreen(() -> null);
 			sp.getServer().runCommand("difficulty peaceful");
 
 			// Menue oeffnen und Bildschirmfoto

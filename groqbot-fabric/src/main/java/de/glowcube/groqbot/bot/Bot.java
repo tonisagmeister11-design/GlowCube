@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -30,6 +31,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.item.Item;
@@ -236,9 +239,11 @@ public final class Bot {
 			}
 			startTask(p);
 		}
-		// Während ein Menü offen ist, pausieren - außer der Werkbank, die der Bot selbst geöffnet hat
-		boolean ownCraftScreen = current instanceof Task.Craft && mc.gui.screen() instanceof AbstractContainerScreen<?>;
-		if (mc.gui.screen() != null && !ownCraftScreen) {
+		// Pause-Menü, GroqBot-Menü, Chat oder Fenster im Hintergrund: einfach weiterspielen.
+		// Nur wenn du selbst dein Inventar oder eine Truhe offen hast, wartet der Bot (sonst kommt ihr euch in die Quere).
+		Screen screen = mc.gui.screen();
+		boolean ownCraftScreen = current instanceof Task.Craft && screen instanceof AbstractContainerScreen<?>;
+		if (screen instanceof AbstractContainerScreen<?> && !ownCraftScreen) {
 			releaseKeys();
 			miningPos = null;
 			return;
@@ -277,6 +282,7 @@ public final class Bot {
 
 		if (current != null) {
 			applyKeys(mc, p);
+			if (screen != null && !ownCraftScreen) actWithScreenOpen(mc, p);
 			if (ticks % 20 == 0) {
 				p.sendOverlayMessage(Component.literal("GroqBot: " + status).withStyle(ChatFormatting.GOLD));
 			}
@@ -562,7 +568,7 @@ public final class Bot {
 	/** Unterauftrag zuerst erledigen, danach geht der aktuelle Auftrag weiter. */
 	private void pushFront(Task sub) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) mc.player.closeContainer();
+		if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) closeMenu(mc.player);
 		queue.addFirst(current);
 		releaseKeys();
 		endTask();
@@ -606,7 +612,7 @@ public final class Bot {
 					craftPhase = CraftPhase.COLLECT;
 					craftWait = 0;
 				} else if (++craftWait > 30) {
-					p.closeContainer();
+					closeMenu(p);
 					stop("Der Server hat das Rezept für " + name + " nicht angenommen.");
 				}
 			}
@@ -615,7 +621,7 @@ public final class Bot {
 			}
 			case CLOSE -> {
 				// Schliessen gibt Reste aus dem Raster zurueck ins Inventar
-				p.closeContainer();
+				closeMenu(p);
 				craftPhase = CraftPhase.PLAN;
 				craftWait = 0;
 			}
@@ -685,7 +691,7 @@ public final class Bot {
 		craftWait = 0;
 		craftNeedsTable = plan.needsTable();
 		if (!craftNeedsTable) {
-			if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+			if (p.containerMenu != p.inventoryMenu) closeMenu(p);
 			craftPhase = CraftPhase.CRAFT;
 			return;
 		}
@@ -1157,7 +1163,7 @@ public final class Bot {
 	}
 
 	private void startFight(LocalPlayer p, LivingEntity attacker) {
-		if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+		if (p.containerMenu != p.inventoryMenu) closeMenu(p);
 		enemy = attacker;
 		fightTicks = 0;
 		chaseFails = 0;
@@ -1189,7 +1195,7 @@ public final class Bot {
 			endFight(p, level);
 			return false;
 		}
-		if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+		if (p.containerMenu != p.inventoryMenu) closeMenu(p);
 		status = "kämpfe gegen " + name(enemy);
 		chase(mc, p, level, enemy);
 		return true;
@@ -1534,7 +1540,6 @@ public final class Bot {
 	/** Vom Mixin in Minecraft.continueAttack aufgerufen. true = wir bauen ab, Vanilla nicht anfassen. */
 	public boolean handleAttack(Minecraft mc) {
 		if (miningPos == null || current == null || mc.player == null || mc.level == null || mc.gameMode == null) return false;
-		if (mc.gui.screen() != null) return false;
 		BlockState s = mc.level.getBlockState(miningPos);
 		if (s.isAir()) return false;
 		Direction face = faceToward(mc.player, miningPos);
@@ -1542,6 +1547,42 @@ public final class Bot {
 			mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
 		}
 		return true;
+	}
+
+	/**
+	 * Ist ein Menü offen, ruft Minecraft das Abbauen und Benutzen (Essen) nicht selbst auf.
+	 * Dann macht der Bot das hier direkt.
+	 */
+	private void actWithScreenOpen(Minecraft mc, LocalPlayer p) {
+		if (mc.gameMode == null) return;
+		if (miningPos != null) handleAttack(mc);
+		if (use) {
+			if (!p.isUsingItem()) mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+		} else if (p.isUsingItem()) {
+			mc.gameMode.releaseUsingItem(p);
+		}
+	}
+
+	/** Vom Mixin aufgerufen: Werkbank ohne eigenes Fenster öffnen, wenn gerade ein Menü von dir offen ist. */
+	public boolean openMenuHidden(Minecraft mc, MenuType<?> type, int id) {
+		LocalPlayer p = mc.player;
+		if (p == null || !(current instanceof Task.Craft) || craftPhase != CraftPhase.OPEN_TABLE) return false;
+		Screen s = mc.gui.screen();
+		if (s == null || s instanceof AbstractContainerScreen<?>) return false;
+		p.containerMenu = type.create(id, p.getInventory());
+		return true;
+	}
+
+	/** Container schließen, ohne dabei dein offenes Menü zuzumachen. */
+	private static void closeMenu(LocalPlayer p) {
+		Minecraft mc = Minecraft.getInstance();
+		Screen s = mc.gui.screen();
+		if (s == null || s instanceof AbstractContainerScreen<?>) {
+			p.closeContainer();
+			return;
+		}
+		p.connection.send(new ServerboundContainerClosePacket(p.containerMenu.containerId));
+		p.containerMenu = p.inventoryMenu;
 	}
 
 	private static Direction faceToward(LocalPlayer p, BlockPos pos) {
