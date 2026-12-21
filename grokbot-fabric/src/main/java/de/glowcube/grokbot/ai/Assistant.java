@@ -34,8 +34,8 @@ public final class Assistant {
 
 	private static final String SYSTEM = """
 			Du bist GrokBot, ein Helfer-Bot in Minecraft (Java Edition 26.4). Du steuerst den Spieler selbst: \
-			du kannst laufen, graben, Blöcke abbauen, Drops aufsammeln und bei Hunger essen. \
-			Du kannst NICHT craften, bauen/Blöcke setzen, kaempfen, handeln oder Truhen benutzen. \
+			du kannst laufen, graben, Blöcke abbauen, Drops aufsammeln, bei Hunger essen und Items craften. \
+			Du kannst NICHT schmelzen (Ofen benutzen), bauen/Blöcke setzen, kämpfen, handeln oder Truhen benutzen. \
 			Der Spieler schreibt dir auf Deutsch (oder einer anderen Sprache) - antworte in seiner Sprache, kurz und freundlich.
 
 			Antworte IMMER nur mit einem JSON-Objekt, ohne Text davor oder danach:
@@ -59,7 +59,13 @@ public final class Assistant {
 			   #minecraft:coal_ores, #minecraft:iron_ores, #minecraft:copper_ores, #minecraft:gold_ores, #minecraft:diamond_ores,
 			   #minecraft:redstone_ores, #minecraft:lapis_ores, #minecraft:emerald_ores, #minecraft:dirt, #minecraft:sand.
 			2) Hingehen: {"type":"goto","label":"zum Haus","x":100,"y":64,"z":-20}
-			3) Stoppen: {"type":"stop"}
+			3) Craften: {"type":"craft","item":"minecraft:stone_pickaxe","count":1}
+			   - Der Bot craftet ueber das Rezeptbuch, stellt bei Bedarf selbst eine Werkbank auf und baut sie danach wieder ab.
+			   - Fehlende Zwischenprodukte (Bretter, Stöcke, Werkbank) craftet er selbst, Holz und Bruchstein farmt er selbst.
+			     Du musst also NICHT jeden Zwischenschritt einzeln angeben.
+			   - Geht nur, wenn die Zutaten beschaffbar sind: Eisen-/Goldbarren muss man schmelzen, das kann der Bot nicht.
+			   - Ist seine Spitzhacke beim Abbauen kaputt oder zu schwach, craftet er automatisch eine neue.
+			4) Stoppen: {"type":"stop"}
 
 			Regeln:
 			- "fahr/farm/hol/sammle mehr Holz" heisst: Holz abbauen. "mehr Diamanten" heisst: Diamanterz abbauen.
@@ -67,7 +73,8 @@ public final class Assistant {
 			- Fehlt für ein Erz das nötige Werkzeug laut Inventar (Eisen braucht Stein-Spitzhacke, Gold/Diamant/Redstone/Smaragd
 			  brauchen Eisen-Spitzhacke, antiker Schutt Diamant-Spitzhacke), sag das im reply und plane trotzdem nur was möglich ist.
 			- Fragen ohne Auftrag (z.B. "was hab ich im Inventar?") beantwortest du nur im reply mit "tasks": [] und "replace": false.
-			- Unmögliches (craften, bauen, kaempfen) erklaerst du kurz im reply und gibst keine Aufträge dafür.
+			- "crafte/bau mir X" heisst: craft-Auftrag mit der Item-ID von X.
+			- Unmögliches (schmelzen, bauen, kämpfen) erklaerst du kurz im reply und gibst keine Aufträge dafür.
 			""";
 
 	private Assistant() {}
@@ -151,6 +158,10 @@ public final class Assistant {
 						BlockPos pos = new BlockPos(t.get("x").getAsInt(), t.get("y").getAsInt(), t.get("z").getAsInt());
 						String label = str(t, "label");
 						tasks.add(new Task.GoTo(label == null ? "Gehe zu " + pos.toShortString() : label, pos));
+					}
+					case "craft" -> {
+						int count = t.has("count") && !t.get("count").isJsonNull() ? t.get("count").getAsInt() : 1;
+						tasks.add(TaskFactory.craft(str(t, "item"), count));
 					}
 					case "stop" -> stop = true;
 					default -> ChatLog.error("Unbekannter Auftrag von Grok: " + type);

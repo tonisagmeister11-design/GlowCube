@@ -62,6 +62,26 @@ public final class TaskFactory {
 		return new Task.Mine(count + " Diamanten", s -> s.is(DIAMOND_ORES), Items.DIAMOND, count, -58);
 	}
 
+	/** Craft-Auftrag aus einer Item-ID wie "minecraft:stone_pickaxe" oder "torch". */
+	public static Task.Craft craft(String itemSpec, int count) {
+		if (itemSpec == null || itemSpec.isBlank()) throw new BadSpec("Kein Item zum Craften angegeben.");
+		Identifier id = Identifier.tryParse(withNs(itemSpec.trim().toLowerCase(Locale.ROOT)));
+		Optional<Item> it = id == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(id);
+		if (it.isEmpty() || it.get() == Items.AIR) throw new BadSpec("Unbekanntes Item: " + itemSpec);
+		return Task.Craft.of(it.get(), Math.max(1, Math.min(640, count)));
+	}
+
+	/** Die beste Spitzhacke, die sich mit dem Inventar craften laesst (sonst Holz). */
+	public static Task bestPickaxe() {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		Item pick = Items.WOODEN_PICKAXE;
+		if (p != null) {
+			Item best = Recipes.pickaxeFor(p, Blocks.STONE.defaultBlockState(), new String[1]);
+			if (best != null) pick = best;
+		}
+		return Task.Craft.of(pick, 1);
+	}
+
 	/**
 	 * Abbau-Auftrag aus Namen wie "minecraft:oak_log", "oak_log" oder "#minecraft:logs".
 	 * Zu jedem Erz kommt automatisch die Tiefenschiefer-Variante dazu.

@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -18,7 +19,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -81,6 +86,17 @@ public final class Bot {
 	private final IntOpenHashSet ignoredItems = new IntOpenHashSet();
 	private final Int2IntOpenHashMap itemTries = new Int2IntOpenHashMap();
 	private boolean finalSweep;
+
+	// Craften
+	private enum CraftPhase { PLAN, PLACE_TABLE, OPEN_TABLE, CRAFT, WAIT_RESULT, COLLECT, CLOSE, RETRIEVE_TABLE, PICKUP_TABLE }
+
+	private CraftPhase craftPhase = CraftPhase.PLAN;
+	private int craftWait;
+	private boolean craftNeedsTable;
+	private BlockPos tablePos;
+	private BlockPos placedTable;
+	private Item lastSubItem;
+	private int sameSubCount;
 
 	// Essen
 	private int eatTicks;
@@ -150,6 +166,10 @@ public final class Bot {
 		repaths = 0;
 		missingTool = false;
 		eatTicks = 0;
+		craftPhase = CraftPhase.PLAN;
+		craftWait = 0;
+		tablePos = null;
+		placedTable = null;
 		status = "Bereit";
 	}
 
@@ -174,8 +194,9 @@ public final class Bot {
 			}
 			startTask(p);
 		}
-		// Während ein Menü offen ist, pausieren
-		if (mc.gui.screen() != null) {
+		// Während ein Menü offen ist, pausieren - außer der Werkbank, die der Bot selbst geöffnet hat
+		boolean ownCraftScreen = current instanceof Task.Craft && mc.gui.screen() instanceof AbstractContainerScreen<?>;
+		if (mc.gui.screen() != null && !ownCraftScreen) {
 			releaseKeys();
 			miningPos = null;
 			return;
@@ -201,6 +222,7 @@ public final class Bot {
 		if (!tickEating(p)) {
 			if (current instanceof Task.Mine m) tickMine(mc, p, level, m);
 			else if (current instanceof Task.GoTo g) tickGoto(p, level, g);
+			else if (current instanceof Task.Craft c) tickCraft(mc, p, level, c);
 		}
 
 		if (current != null) {
@@ -221,12 +243,21 @@ public final class Bot {
 		gotoFails = 0;
 		missingTool = false;
 		exploreDir = Direction.from2DDataValue(Math.floorMod(Mth.floor(p.getYRot() * 4.0F / 360.0F + 0.5D), 4));
+		boolean resumed = false;
 		if (current instanceof Task.Mine m) {
-			m.startCount = m.item == null ? 0 : countItem(p, m.item);
-			m.mined = 0;
+			if (m.started) resumed = true;
+			else {
+				m.startCount = m.item == null ? 0 : countItem(p, m.item);
+				m.mined = 0;
+				m.started = true;
+			}
+		} else if (current instanceof Task.Craft c) {
+			if (c.target >= 0) resumed = true;
+			else c.target = c.absolute ? c.count : countItem(p, c.item) + c.count;
+			craftPhase = CraftPhase.PLAN;
 		}
 		status = current.label();
-		ChatLog.bot("Starte: " + current.label());
+		ChatLog.bot((resumed ? "Weiter: " : "Starte: ") + current.label());
 	}
 
 	private void finishTask(String msg) {
@@ -281,6 +312,7 @@ public final class Bot {
 				continue;
 			}
 			if (!p.isCreative() && WorldUtil.findCorrectTool(p, s) == -1) {
+				if (craftToolFor(p, t, s)) return;
 				missingTool = true;
 				missingToolFor = s;
 				blacklist.add(c.asLong());
@@ -310,6 +342,11 @@ public final class Bot {
 		debug("Erkunden #{} Richtung {}", exploreCount + 1, exploreDir);
 		if (++exploreCount > 30) {
 			stop("Ich finde hier keine " + t.label + " mehr. Geh woanders hin und versuch es nochmal.");
+			return;
+		}
+		// Zum Graben in die Tiefe erst eine Spitzhacke besorgen
+		if (t.targetY != null && !p.isCreative() && !Recipes.hasAnyPickaxe(p)
+				&& craftToolFor(p, t, Blocks.STONE.defaultBlockState())) {
 			return;
 		}
 		BlockPos feet = feet(p);
@@ -359,6 +396,10 @@ public final class Bot {
 		}
 		if (!inReach(p, target)) {
 			phase = Phase.FIND;
+			return;
+		}
+		if (!p.isCreative() && s.requiresCorrectToolForDrops() && WorldUtil.findCorrectTool(p, s) == -1) {
+			phase = Phase.FIND; // Werkzeug kaputt gegangen -> FIND craftet ein neues
 			return;
 		}
 		if (++mineTicks > 20 * 40) {
@@ -448,6 +489,351 @@ public final class Bot {
 				}, 30000, true, Purpose.GOTO);
 			}
 		}
+	}
+
+	// ------------------------------------------------------------------ Werkzeug-Nachschub
+
+	/** Spitzhacke fehlt oder ist kaputt: neue craften (vor den laufenden Auftrag schieben). */
+	private boolean craftToolFor(LocalPlayer p, Task.Mine t, BlockState s) {
+		if (t.toolCrafts >= 3) return false;
+		String[] reason = new String[1];
+		Item pick = Recipes.pickaxeFor(p, s, reason);
+		if (pick == null) {
+			stop(reason[0]);
+			return true;
+		}
+		t.toolCrafts++;
+		String name = new ItemStack(pick).getHoverName().getString();
+		ChatLog.bot("Mir fehlt eine passende Spitzhacke - ich crafte mir eine: " + name);
+		pushFront(new Task.Craft(name + " craften", pick, 1, false, 1));
+		return true;
+	}
+
+	/** Unterauftrag zuerst erledigen, danach geht der aktuelle Auftrag weiter. */
+	private void pushFront(Task sub) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu) mc.player.closeContainer();
+		queue.addFirst(current);
+		releaseKeys();
+		endTask();
+		current = sub;
+		if (mc.player != null) startTask(mc.player);
+	}
+
+	// ------------------------------------------------------------------ Craft-Auftrag
+
+	private void tickCraft(Minecraft mc, LocalPlayer p, ClientLevel level, Task.Craft t) {
+		int have = countItem(p, t.item);
+		String name = new ItemStack(t.item).getHoverName().getString();
+		status = "Crafte " + name + ": " + Math.min(have, t.target) + "/" + t.target;
+		switch (craftPhase) {
+			case PLAN -> craftPlan(p, level, t, have, name);
+			case PLACE_TABLE -> placeTable(mc, p, level);
+			case OPEN_TABLE -> openTable(mc, p, level);
+			case CRAFT -> {
+				if (have >= t.target) {
+					craftPhase = CraftPhase.CLOSE;
+					return;
+				}
+				AbstractContainerMenu menu = craftMenu(p);
+				Recipes.Plan plan = Recipes.plan(p, t.item);
+				if (menu == null || plan == null || plan.entry() == null || !plan.entry().canCraft(Recipes.contents(p))) {
+					craftPhase = CraftPhase.CLOSE; // neu planen: fehlende Zutaten besorgen
+					return;
+				}
+				mc.gameMode.handlePlaceRecipe(menu.containerId, plan.entry().id(), false);
+				craftPhase = CraftPhase.WAIT_RESULT;
+				craftWait = 0;
+			}
+			case WAIT_RESULT -> {
+				AbstractContainerMenu menu = craftMenu(p);
+				if (menu == null) {
+					craftPhase = CraftPhase.PLAN;
+					return;
+				}
+				if (menu.getSlot(0).hasItem()) {
+					mc.gameMode.handleContainerInput(menu.containerId, 0, 0, ContainerInput.QUICK_MOVE, p);
+					craftPhase = CraftPhase.COLLECT;
+					craftWait = 0;
+				} else if (++craftWait > 30) {
+					p.closeContainer();
+					stop("Der Server hat das Rezept für " + name + " nicht angenommen.");
+				}
+			}
+			case COLLECT -> {
+				if (++craftWait >= 3) craftPhase = CraftPhase.CRAFT;
+			}
+			case CLOSE -> {
+				// Schliessen gibt Reste aus dem Raster zurueck ins Inventar
+				p.closeContainer();
+				craftPhase = CraftPhase.PLAN;
+				craftWait = 0;
+			}
+			case RETRIEVE_TABLE -> {
+				if (placedTable == null) {
+					craftPhase = CraftPhase.PLAN;
+					return;
+				}
+				if (!level.getBlockState(placedTable).is(Blocks.CRAFTING_TABLE) || !inReach(p, placedTable)) {
+					lastMined = placedTable;
+					placedTable = null;
+					pickupTicks = 0;
+					craftPhase = CraftPhase.PICKUP_TABLE;
+					return;
+				}
+				status = "baue die Werkbank wieder ab";
+				mine(p, placedTable);
+			}
+			case PICKUP_TABLE -> {
+				if (++pickupTicks > 80) {
+					craftPhase = CraftPhase.PLAN;
+					return;
+				}
+				if (pickupTicks < 5) return;
+				Vec3 c = Vec3.atCenterOf(lastMined);
+				List<ItemEntity> items = level.getEntitiesOfClass(ItemEntity.class, new AABB(c, c).inflate(3),
+						e -> e.isAlive() && e.getItem().is(Items.CRAFTING_TABLE));
+				if (items.isEmpty()) {
+					craftPhase = CraftPhase.PLAN;
+					return;
+				}
+				ItemEntity e = items.getFirst();
+				moveToward(p, e.getX(), e.getZ(), true);
+			}
+		}
+	}
+
+	private void craftPlan(LocalPlayer p, ClientLevel level, Task.Craft t, int have, String name) {
+		if (have >= t.target) {
+			if (placedTable != null && level.getBlockState(placedTable).is(Blocks.CRAFTING_TABLE)) {
+				craftPhase = CraftPhase.RETRIEVE_TABLE;
+				return;
+			}
+			finishTask("Fertig: " + name + " (" + have + " im Inventar)");
+			return;
+		}
+		Recipes.Plan plan = Recipes.plan(p, t.item);
+		if (plan == null) {
+			stop("Ich weiß nicht, wie man " + name + " craftet - das Rezept ist noch nicht freigeschaltet.");
+			return;
+		}
+		int crafts = (t.target - have + plan.outCount() - 1) / plan.outCount();
+		for (Recipes.Req r : plan.reqs()) {
+			int need = r.count() * crafts;
+			int avail = Recipes.count(p, r.test());
+			if (avail < need) {
+				resolveMissing(p, t, r, need - avail, name);
+				return;
+			}
+		}
+		if (plan.entry() == null) {
+			// Zutaten da, Rezept noch nicht freigeschaltet: kurz auf den Server warten
+			status = "warte auf Rezept für " + name;
+			if (++craftWait > 60) stop("Das Rezept für " + name + " ist noch nicht freigeschaltet.");
+			return;
+		}
+		craftWait = 0;
+		craftNeedsTable = plan.needsTable();
+		if (!craftNeedsTable) {
+			if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+			craftPhase = CraftPhase.CRAFT;
+			return;
+		}
+		if (p.containerMenu instanceof CraftingMenu) {
+			craftPhase = CraftPhase.CRAFT;
+			return;
+		}
+		// Werkbank in Reichweite?
+		for (BlockPos b : BlockScan.find(level, feet(p), 1, st -> st.is(Blocks.CRAFTING_TABLE), new LongOpenHashSet(), 8)) {
+			if (inReach(p, b)) {
+				tablePos = b;
+				craftPhase = CraftPhase.OPEN_TABLE;
+				craftWait = 0;
+				return;
+			}
+		}
+		if (countItem(p, Items.CRAFTING_TABLE) > 0) {
+			craftPhase = CraftPhase.PLACE_TABLE;
+			craftWait = 0;
+			return;
+		}
+		pushSub(t, new Task.Craft("Werkbank craften", Items.CRAFTING_TABLE, 1, true, t.depth + 1));
+	}
+
+	/** Fehlende Zutat: craften, wenn es ein Rezept gibt, sonst farmen. */
+	private void resolveMissing(LocalPlayer p, Task.Craft t, Recipes.Req r, int missing, String name) {
+		if (t.depth >= 6) {
+			stop("Das Rezept für " + name + " ist mir zu verschachtelt.");
+			return;
+		}
+		// 1) eine Variante, die sich jetzt craften laesst (z.B. Eichenbretter aus Eichenstaemmen)
+		Item craftable = null;
+		for (Item opt : r.options()) {
+			Recipes.Plan sub = Recipes.plan(p, opt);
+			if (sub == null) continue;
+			if (sub.entry() != null && sub.entry().canCraft(Recipes.contents(p))) {
+				craftable = opt;
+				break;
+			}
+			if (craftable == null && hasIngredientsFor(p, sub)) craftable = opt;
+		}
+		// 2) nur eine Variante hat ein Rezept (z.B. Stoecke): die craften, Zutaten werden rekursiv besorgt
+		if (craftable == null) {
+			Item only = null;
+			int withPlan = 0;
+			for (Item opt : r.options()) {
+				if (Recipes.rawGatherTask(opt, 1) != null) continue;
+				if (Recipes.plan(p, opt) != null) {
+					withPlan++;
+					only = opt;
+				}
+			}
+			if (withPlan == 1) craftable = only;
+		}
+		if (craftable != null) {
+			int target = countItem(p, craftable) + missing;
+			pushSub(t, new Task.Craft(new ItemStack(craftable).getHoverName().getString() + " craften",
+					craftable, target, true, t.depth + 1));
+			return;
+		}
+		// 3) Grundmaterial direkt farmen (Bruchstein, Holz, Kohle ...)
+		for (Item opt : r.options()) {
+			Task gather = Recipes.rawGatherTask(opt, missing);
+			if (gather != null) {
+				pushSub(t, gather);
+				return;
+			}
+		}
+		// 4) mehrere Varianten (Bretter aus irgendeinem Holz): erst das Rohmaterial holen,
+		//    danach entscheidet der naechste Plan, welche Variante passt
+		for (Item opt : r.options()) {
+			Recipes.Plan sub = Recipes.plan(p, opt);
+			if (sub == null) continue;
+			for (Recipes.Req sr : sub.reqs()) {
+				for (Item o2 : sr.options()) {
+					int amount = (missing + sub.outCount() - 1) / sub.outCount() * sr.count();
+					Task gather = Recipes.rawGatherTask(o2, amount);
+					if (gather != null) {
+						pushSub(t, gather);
+						return;
+					}
+				}
+			}
+		}
+		String what = r.options().isEmpty() ? "Zutaten" : new ItemStack(r.options().getFirst()).getHoverName().getString();
+		stop("Für " + name + " fehlen mir " + missing + "x " + what + ", und die kann ich nicht selbst besorgen.");
+	}
+
+	private static boolean hasIngredientsFor(LocalPlayer p, Recipes.Plan plan) {
+		for (Recipes.Req r : plan.reqs()) {
+			if (Recipes.count(p, r.test()) < r.count()) return false;
+		}
+		return true;
+	}
+
+	private void pushSub(Task.Craft parent, Task sub) {
+		if (++parent.subTasks > 25) {
+			stop("Ich komme beim Craften nicht weiter (" + parent.label + ").");
+			return;
+		}
+		Item subItem = sub instanceof Task.Craft c ? c.item : null;
+		if (subItem != null && subItem == lastSubItem) {
+			if (++sameSubCount > 4) {
+				stop("Ich komme beim Craften nicht weiter (" + parent.label + ").");
+				return;
+			}
+		} else {
+			sameSubCount = 0;
+		}
+		lastSubItem = subItem;
+		pushFront(sub);
+	}
+
+	private AbstractContainerMenu craftMenu(LocalPlayer p) {
+		if (craftNeedsTable) return p.containerMenu instanceof CraftingMenu cm ? cm : null;
+		return p.containerMenu == p.inventoryMenu ? p.inventoryMenu : null;
+	}
+
+	private void placeTable(Minecraft mc, LocalPlayer p, ClientLevel level) {
+		BlockPos feet = feet(p);
+		BlockPos spot = null;
+		for (Direction d : Direction.Plane.HORIZONTAL) {
+			BlockPos c = feet.relative(d);
+			if (!level.getBlockState(c).canBeReplaced() || !level.getFluidState(c).isEmpty()) continue;
+			if (!WorldUtil.canStandOn(level, c.below())) continue;
+			if (p.getBoundingBox().intersects(new AABB(c))) continue;
+			spot = c;
+			break;
+		}
+		if (spot == null) {
+			// eingeklemmt (Tunnel): einen Block neben den Fuessen wegbauen
+			for (Direction d : Direction.Plane.HORIZONTAL) {
+				BlockPos c = feet.relative(d);
+				if (WorldUtil.canStandOn(level, c.below()) && WorldUtil.canBreak(level, c) && !level.getBlockState(c).isAir()) {
+					mine(p, c);
+					if (++craftWait > 400) stop("Ich finde keinen Platz für die Werkbank.");
+					return;
+				}
+			}
+			stop("Ich finde keinen Platz für die Werkbank.");
+			return;
+		}
+		int slot = hotbarSlotOf(p, Items.CRAFTING_TABLE);
+		if (slot < 0) {
+			craftPhase = CraftPhase.PLAN;
+			return;
+		}
+		p.getInventory().setSelectedSlot(slot);
+		lookAt(p, Vec3.atBottomCenterOf(spot));
+		snapLook(p);
+		BlockHitResult hit = new BlockHitResult(Vec3.atBottomCenterOf(spot), Direction.UP, spot.below(), false);
+		mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, hit);
+		p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), false);
+		tablePos = spot;
+		placedTable = spot;
+		craftPhase = CraftPhase.OPEN_TABLE;
+		craftWait = 0;
+	}
+
+	private void openTable(Minecraft mc, LocalPlayer p, ClientLevel level) {
+		if (p.containerMenu instanceof CraftingMenu) {
+			craftPhase = CraftPhase.CRAFT;
+			return;
+		}
+		if (++craftWait > 100) {
+			stop("Die Werkbank lässt sich nicht öffnen.");
+			return;
+		}
+		if (tablePos == null || !level.getBlockState(tablePos).is(Blocks.CRAFTING_TABLE)) {
+			if (craftWait > 40) craftPhase = CraftPhase.PLAN; // Platzieren hat nicht geklappt
+			return;
+		}
+		if (craftWait % 20 == 1) {
+			lookAt(p, Vec3.atCenterOf(tablePos));
+			snapLook(p);
+			Direction face = faceToward(p, tablePos);
+			Vec3 hitVec = Vec3.atCenterOf(tablePos).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+			mc.gameMode.useItemOn(p, InteractionHand.MAIN_HAND, new BlockHitResult(hitVec, face, tablePos, false));
+		}
+	}
+
+	/** Item in die Hotbar holen; liefert den Hotbar-Platz oder -1. */
+	private static int hotbarSlotOf(LocalPlayer p, Item item) {
+		Inventory inv = p.getInventory();
+		for (int i = 0; i < 9; i++) if (inv.getItem(i).is(item)) return i;
+		for (int i = 9; i < 36; i++) {
+			if (inv.getItem(i).is(item)) {
+				int hb = WorldUtil.spareHotbarSlot(p);
+				swapToHotbar(p, i, hb);
+				return hb;
+			}
+		}
+		return -1;
+	}
+
+	private void snapLook(LocalPlayer p) {
+		p.setYRot(wantYaw);
+		p.setXRot(Math.clamp(wantPitch, -90f, 90f));
 	}
 
 	// ------------------------------------------------------------------ Suche

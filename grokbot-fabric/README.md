@@ -2,9 +2,9 @@
 
 Ein Client-Mod, mit dem du deinem Minecraft-Spieler in normalen Sätzen sagst, was er tun soll.
 Die KI **Grok** (xAI) übersetzt deinen Satz in Aufträge, und der Bot erledigt sie selbst:
-hinlaufen, graben, abbauen, Drops einsammeln.
+hinlaufen, graben, abbauen, Drops einsammeln und craften.
 
-> „fahr mehr Holz“ · „hol mir 5 Diamanten“ · „bau 64 Stein ab und dann noch Kohle“
+> „fahr mehr Holz“ · „hol mir 5 Diamanten“ · „crafte mir eine Steinspitzhacke“ · „bau mir 3 Leitern“
 
 ![Menü](docs/menu.png)
 
@@ -23,8 +23,8 @@ hinlaufen, graben, abbauen, Drops einsammeln.
 * Beim ersten Mal auf **Einstellungen** gehen und deinen Grok-API-Key eintragen.
   Den Key gibt es auf [console.x.ai](https://console.x.ai). Mit **Key testen** siehst du gleich, ob er funktioniert.
 * Dann unten reinschreiben, was der Bot tun soll, und **Enter** drücken.
-* Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten** starten sofort einen Auftrag. Dafür braucht es keine KI
-  und keinen Key.
+* Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten, Spitzhacke** starten sofort einen Auftrag. Dafür braucht es
+  keine KI und keinen Key. „Spitzhacke“ craftet die beste, für die das Material da ist.
 * Während ein Menü offen ist, macht der Bot Pause.
 
 ![Einstellungen](docs/einstellungen.png)
@@ -42,6 +42,23 @@ hinlaufen, graben, abbauen, Drops einsammeln.
 * **Drops einsammeln**, **essen**, wenn der Hunger niedrig ist, und **anhalten**, wenn das Leben knapp
   oder das Inventar voll wird.
 * **Hingehen** zu Koordinaten („geh zu 100 64 -20“).
+* **Craften**: alles, was im Rezeptbuch freigeschaltet ist. Siehe unten.
+
+### Craften
+
+* Der Bot craftet über das Rezeptbuch, genau wie du es mit einem Klick im Rezeptbuch tun würdest.
+  2×2-Rezepte macht er direkt im Inventar.
+* Für 3×3-Rezepte nimmt er eine Werkbank in Reichweite. Gibt es keine, stellt er seine eigene neben sich auf
+  (oder craftet sich erst eine), craftet und baut sie danach wieder ab.
+* **Fehlende Zwischenprodukte besorgt er selbst**: Für eine Holzspitzhacke craftet er Bretter, Stöcke und eine
+  Werkbank. Fehlt Holz oder Bruchstein, fällt er Bäume oder baut Stein ab.
+* **Spitzhacke kaputt?** Geht die Spitzhacke beim Abbauen kaputt (oder ist sie zu schwach, z. B. Holz für Eisenerz),
+  craftet er automatisch eine neue: die beste, für die das Material da ist (Diamant > Eisen > Stein > Holz).
+  Danach macht er mit dem Auftrag weiter.
+* Für Werkzeuge, Bretter, Stöcke, Werkbank, Ofen, Truhe und Fackeln kennt er die Zutaten auch, bevor das Rezept
+  freigeschaltet ist. Für alles andere muss das Rezept schon im Rezeptbuch stehen. Das passiert in Minecraft
+  automatisch, sobald man eine Zutat davon besitzt.
+* **Schmelzen kann er noch nicht.** Eisen- und Goldbarren musst du selbst im Ofen machen.
 
 ### Sicherheit
 
@@ -51,7 +68,7 @@ hinlaufen, graben, abbauen, Drops einsammeln.
 
 ### Was er (noch) nicht kann
 
-Craften, Blöcke setzen (Brücken, Säulen), kämpfen und Truhen benutzen. Grok sagt dir das dann auch.
+Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), kämpfen und Truhen benutzen. Grok sagt dir das dann auch.
 
 ## Einstellungen (`config/grokbot.json`)
 
@@ -76,8 +93,13 @@ cd grokbot-fabric
 ./gradlew build          # Ergebnis: build/libs/grokbot-1.0.0.jar (Java 25 nötig)
 ```
 
-Automatischer Test im echten Spiel: Er baut eine Welt, lässt den Bot 12 Holz farmen,
-wertet eine Beispiel-Antwort von Grok aus und gräbt einen versteckten Diamanten aus.
+Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft fünf Abläufe:
+
+1. 12 Holz farmen.
+2. Grok-Antwort „crafte eine Holzspitzhacke“ auswerten: Bretter, Stöcke, Werkbank aufstellen und wieder abbauen.
+3. Mit einer fast kaputten Spitzhacke Stein abbauen: Der Bot craftet sich selbst eine neue.
+4. Diamant mit nur 3 Eisenbarren: Der Bot craftet erst die Eisenspitzhacke und gräbt dann den Diamanten aus.
+5. Mit leerem Inventar 3 Leitern craften: Der Bot fällt erst eine Birke.
 
 ```bash
 ./gradlew runClientGameTest
@@ -97,5 +119,6 @@ wertet eine Beispiel-Antwort von Grok aus und gräbt einen versteckten Diamanten
 | `bot/BlockScan.java` | schnelle Blocksuche über Chunk-Sektionen |
 | `bot/WorldUtil.java` | begehbar, abbaubar, sicher, bestes Werkzeug |
 | `bot/TaskFactory.java` | Block-/Item-Namen → Auftrag |
+| `bot/Recipes.java` | Rezeptbuch lesen, Zutaten planen, welche Spitzhacke |
 | `gui/GrokScreen.java`, `gui/SettingsScreen.java` | Menüs |
 | `mixin/MinecraftMixin.java` | lässt den Bot abbauen, ohne dass Vanilla abbricht |

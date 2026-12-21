@@ -41,11 +41,11 @@ public class GrokScreen extends Screen {
 
 		// Schnellknöpfe: laufen ohne KI, sofort
 		int qy = height - 76;
-		String[] names = {"Holz", "Stein", "Kohle", "Eisen", "Diamanten"};
+		String[] names = {"Holz", "Stein", "Kohle", "Eisen", "Diamanten", "Spitzhacke"};
 		List<Supplier<Task>> quick = List.of(
 				() -> TaskFactory.wood(32), () -> TaskFactory.stone(64), () -> TaskFactory.coal(32),
-				() -> TaskFactory.iron(16), () -> TaskFactory.diamonds(5));
-		int qw = (panelW - 4 * 4) / 5;
+				() -> TaskFactory.iron(16), () -> TaskFactory.diamonds(5), TaskFactory::bestPickaxe);
+		int qw = (panelW - 5 * 4) / 6;
 		for (int i = 0; i < names.length; i++) {
 			Supplier<Task> s = quick.get(i);
 			addRenderableWidget(Button.builder(Component.literal(names[i]), b -> {

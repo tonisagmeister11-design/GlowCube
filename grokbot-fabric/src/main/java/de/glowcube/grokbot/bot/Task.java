@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.function.Predicate;
 
 /** Ein Auftrag für den Bot. */
-public sealed interface Task permits Task.Mine, Task.GoTo {
+public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft {
 	String label();
 
 	/** Blöcke abbauen, bis count Stueck (bzw. count Items) beisammen sind. */
@@ -19,6 +19,8 @@ public sealed interface Task permits Task.Mine, Task.GoTo {
 		public final Integer targetY; // Höhe zum Suchen, wenn nichts in Sicht ist
 		int startCount;
 		int mined;
+		boolean started;
+		int toolCrafts;
 
 		public Mine(String label, Predicate<BlockState> blocks, Item item, int count, Integer targetY) {
 			this.label = label;
@@ -35,4 +37,37 @@ public sealed interface Task permits Task.Mine, Task.GoTo {
 	}
 
 	record GoTo(String label, BlockPos pos) implements Task {}
+
+	/**
+	 * Ein Item craften. Fehlende Zutaten craftet oder farmt der Bot vorher selbst.
+	 * absolute = true: so lange, bis count Stueck im Inventar sind (fuer Zwischenschritte);
+	 * sonst count Stueck zusaetzlich.
+	 */
+	final class Craft implements Task {
+		public final String label;
+		public final Item item;
+		public final int count;
+		public final boolean absolute;
+		final int depth;
+		int target = -1;
+		int subTasks;
+
+		public Craft(String label, Item item, int count, boolean absolute, int depth) {
+			this.label = label;
+			this.item = item;
+			this.count = count;
+			this.absolute = absolute;
+			this.depth = depth;
+		}
+
+		public static Craft of(Item item, int count) {
+			return new Craft(count + "x " + new net.minecraft.world.item.ItemStack(item).getHoverName().getString() + " craften",
+					item, count, false, 0);
+		}
+
+		@Override
+		public String label() {
+			return label;
+		}
+	}
 }
