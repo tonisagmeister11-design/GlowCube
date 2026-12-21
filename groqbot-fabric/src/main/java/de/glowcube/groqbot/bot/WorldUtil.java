@@ -3,7 +3,12 @@ package de.glowcube.groqbot.bot;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -133,5 +138,36 @@ public final class WorldUtil {
 			if (!inv.getItem(i).isDamageableItem()) return i;
 		}
 		return 8;
+	}
+
+	/**
+	 * Beste Waffe im Inventar: zuerst Schwerter, sonst irgendein Werkzeug (Axt, Spitzhacke, Schaufel, Hacke),
+	 * jeweils das mit dem meisten Schaden. -1 = nichts dabei, dann mit der Faust.
+	 */
+	public static int bestWeaponSlot(LocalPlayer pl) {
+		Inventory inv = pl.getInventory();
+		int best = -1;
+		double bestScore = 0;
+		for (int i = 0; i < 36; i++) {
+			ItemStack st = inv.getItem(i);
+			if (st.isEmpty()) continue;
+			double score;
+			if (st.is(ItemTags.SWORDS)) score = 1000;
+			else if (st.is(ItemTags.AXES) || st.is(ItemTags.PICKAXES) || st.is(ItemTags.SHOVELS) || st.is(ItemTags.HOES)) score = 500;
+			else continue;
+			score += attackDamage(st);
+			if (almostBroken(st)) score -= 200; // fast kaputte Werkzeuge nur im Notfall
+			if (i < 9) score += 0.1; // bei Gleichstand nicht umräumen
+			if (score > bestScore) {
+				bestScore = score;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	public static double attackDamage(ItemStack st) {
+		return st.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+				.compute(Attributes.ATTACK_DAMAGE, 1.0, EquipmentSlot.MAINHAND);
 	}
 }

@@ -13,7 +13,7 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 1. [Fabric Loader](https://fabricmc.net/use/installer/) für **Minecraft 26.4** installieren (Loader 0.20.1 oder neuer).
 2. [Fabric API](https://modrinth.com/mod/fabric-api) für 26.4 in den `mods`-Ordner legen.
 3. Die fertige Mod als ZIP von der [Download-Seite](https://claude.ai/artifact/8X4z1VTxhWEiPPuXj1fStT) laden, entpacken und
-   `groqbot-1.0.0.jar` ebenfalls in den `mods`-Ordner legen.
+   `groqbot-1.1.0.jar` ebenfalls in den `mods`-Ordner legen.
 4. Minecraft mit dem Fabric-Profil starten. Du brauchst **Java 25** (der Minecraft-Launcher bringt das mit).
 
 ## Benutzung
@@ -24,7 +24,7 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 * Beim ersten Mal auf **Einstellungen** gehen und deinen Groq-API-Key eintragen.
   Den Key gibt es auf [console.groq.com/keys](https://console.groq.com/keys). Mit **Key testen** siehst du gleich, ob er funktioniert.
 * Dann unten reinschreiben, was der Bot tun soll, und **Enter** drücken.
-* Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten, Spitzhacke** starten sofort einen Auftrag. Dafür braucht es
+* Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten, Spitzhacke, Essen** starten sofort einen Auftrag. Dafür braucht es
   keine KI und keinen Key. „Spitzhacke“ craftet die beste, für die das Material da ist.
 * Während ein Menü offen ist, macht der Bot Pause.
 
@@ -40,10 +40,26 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
   und tunnelt dort weiter, bis er etwas findet.
 * **Werkzeug wählen**: Er nimmt das beste Werkzeug aus der Hotbar und holt es bei Bedarf aus dem Inventar.
   Fehlt das richtige Werkzeug (z. B. für Diamanten mindestens eine Eisenspitzhacke), sagt er Bescheid.
-* **Drops einsammeln**, **essen**, wenn der Hunger niedrig ist, und **anhalten**, wenn das Leben knapp
-  oder das Inventar voll wird.
+* **Drops einsammeln** und **anhalten**, wenn das Inventar voll wird.
 * **Hingehen** zu Koordinaten („geh zu 100 64 -20“).
 * **Craften**: alles, was im Rezeptbuch freigeschaltet ist. Siehe unten.
+
+### Verteidigen, Essen, Erholen
+
+Das passiert automatisch, solange der Bot einen Auftrag hat – Groq wird dafür nicht gefragt:
+
+* **Verteidigen**: Verliert der Bot Herzen, weil ihn etwas angreift (Zombie, Skelett, Spinne, …), rennt er hin und
+  besiegt den Angreifer. Er nimmt dafür das beste **Schwert** aus dem Inventar, ohne Schwert das beste **Werkzeug**
+  (Axt, Spitzhacke, Schaufel, Hacke), und sonst die Faust. Er schlägt erst zu, wenn der Schlag die volle Kraft hat.
+  Kommen noch mehr Monster auf ihn zu, kümmert er sich auch um die. Danach macht er mit dem Auftrag weiter.
+  Fallschaden, Feuer und Ähnliches lösen keinen Kampf aus.
+* **Essen**: Hat er Hunger (7 Hungerkeulen oder weniger), isst er das beste Essen aus dem Inventar.
+* **Essen besorgen**: Hat er Hunger und nichts zu essen, jagt er kurz Kühe, Schweine, Schafe, Hühner oder Kaninchen,
+  sammelt das Fleisch ein, isst und macht dann mit dem Auftrag weiter. Sind keine Tiere in der Nähe, sucht er eine
+  Weile. Findet er keine, macht er ohne Essen weiter und versucht es zwei Minuten später noch einmal.
+  Mit dem Knopf **Essen** oder z. B. „besorg mir was zu essen“ kannst du das auch selbst starten.
+* **Erholen**: Hat er nur noch wenig Leben (`minHealth`), bleibt er stehen, isst sich satt und wartet, bis er
+  wieder 4 Herzen mehr hat. Danach geht es weiter.
 
 ### Craften
 
@@ -69,7 +85,8 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 
 ### Was er (noch) nicht kann
 
-Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), kämpfen und Truhen benutzen. Groq sagt dir das dann auch.
+Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), gezielt Monster jagen und Truhen benutzen.
+Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann auch.
 
 ## Einstellungen (`config/groqbot.json`)
 
@@ -79,7 +96,7 @@ Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), kämpfen und Truhen benutz
 | `model` | `auto` | `auto` nimmt das beste Chat-Modell, das dein Key nutzen darf (zuerst `openai/gpt-oss-120b`); oder fest eintragen |
 | `baseUrl` | `https://api.groq.com/openai/v1` | OpenAI-kompatible Adresse |
 | `scanChunks` | `4` | Suchradius in Chunks (1–8) |
-| `minHealth` | `8` | bei so wenig Leben (halbe Herzen) hört der Bot auf |
+| `minHealth` | `8` | bei so wenig Leben (halbe Herzen) macht der Bot eine Pause zum Erholen |
 | `echoToChat` | `true` | Antworten zusätzlich im Chat anzeigen (nur für dich sichtbar) |
 
 ## Hinweise
@@ -92,16 +109,18 @@ Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), kämpfen und Truhen benutz
 
 ```bash
 cd groqbot-fabric
-./gradlew build          # Ergebnis: build/libs/groqbot-1.0.0.jar (Java 25 nötig)
+./gradlew build          # Ergebnis: build/libs/groqbot-1.1.0.jar (Java 25 nötig)
 ```
 
-Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft fünf Abläufe:
+Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft sieben Abläufe:
 
 1. 12 Holz farmen.
 2. Groq-Antwort „crafte eine Holzspitzhacke“ auswerten: Bretter, Stöcke, Werkbank aufstellen und wieder abbauen.
 3. Mit einer fast kaputten Spitzhacke Stein abbauen: Der Bot craftet sich selbst eine neue.
 4. Diamant mit nur 3 Eisenbarren: Der Bot craftet erst die Eisenspitzhacke und gräbt dann den Diamanten aus.
 5. Mit leerem Inventar 3 Leitern craften: Der Bot fällt erst eine Birke.
+6. Beim Holzfällen greift ein Zombie an: Der Bot holt das Schwert aus dem Inventar, besiegt ihn und fällt weiter Holz.
+7. Hunger ohne Essen: Der Bot jagt Kühe, isst und fällt danach weiter Holz.
 
 ```bash
 ./gradlew runClientGameTest
@@ -116,10 +135,10 @@ Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft fünf Ablä
 | `BotConfig.java` | Einstellungen |
 | `ai/GroqApi.java` | Anfragen an die Groq-API (`/models`, `/chat/completions`) |
 | `ai/Assistant.java` | Anweisungen an Groq, Spielerzustand, Antwort → Aufträge |
-| `bot/Bot.java` | Ablaufsteuerung: suchen, laufen, abbauen, einsammeln, essen |
+| `bot/Bot.java` | Ablaufsteuerung: suchen, laufen, abbauen, einsammeln, craften, verteidigen, essen, jagen |
 | `bot/PathFinder.java` | A*-Wegsuche mit Graben, über mehrere Ticks verteilt |
 | `bot/BlockScan.java` | schnelle Blocksuche über Chunk-Sektionen |
-| `bot/WorldUtil.java` | begehbar, abbaubar, sicher, bestes Werkzeug |
+| `bot/WorldUtil.java` | begehbar, abbaubar, sicher, bestes Werkzeug, beste Waffe |
 | `bot/TaskFactory.java` | Block-/Item-Namen → Auftrag |
 | `bot/Recipes.java` | Rezeptbuch lesen, Zutaten planen, welche Spitzhacke |
 | `gui/GroqScreen.java`, `gui/SettingsScreen.java` | Menüs |

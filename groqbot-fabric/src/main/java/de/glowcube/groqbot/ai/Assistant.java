@@ -34,8 +34,10 @@ public final class Assistant {
 
 	private static final String SYSTEM = """
 			Du bist GroqBot, ein Helfer-Bot in Minecraft (Java Edition 26.4). Du steuerst den Spieler selbst: \
-			du kannst laufen, graben, Blöcke abbauen, Drops aufsammeln, bei Hunger essen und Items craften. \
-			Du kannst NICHT schmelzen (Ofen benutzen), bauen/Blöcke setzen, kämpfen, handeln oder Truhen benutzen. \
+			du kannst laufen, graben, Blöcke abbauen, Drops aufsammeln, Items craften und Tiere für Essen jagen. \
+			Automatisch (ohne Auftrag): Wirst du angegriffen, wehrst du dich mit dem besten Schwert oder Werkzeug. \
+			Bei Hunger isst du; hast du nichts zu essen, jagst du kurz Tiere und machst dann weiter. \
+			Du kannst NICHT schmelzen (Ofen benutzen), bauen/Blöcke setzen, gezielt Monster jagen, handeln oder Truhen benutzen. \
 			Der Spieler schreibt dir auf Deutsch (oder einer anderen Sprache) - antworte in seiner Sprache, kurz und freundlich.
 
 			Antworte IMMER nur mit einem JSON-Objekt, ohne Text davor oder danach:
@@ -65,7 +67,8 @@ public final class Assistant {
 			     Du musst also NICHT jeden Zwischenschritt einzeln angeben.
 			   - Geht nur, wenn die Zutaten beschaffbar sind: Eisen-/Goldbarren muss man schmelzen, das kann der Bot nicht.
 			   - Ist seine Spitzhacke beim Abbauen kaputt oder zu schwach, craftet er automatisch eine neue.
-			4) Stoppen: {"type":"stop"}
+			4) Essen besorgen (Kühe, Schweine, Schafe, Hühner jagen): {"type":"food","count":6}
+			5) Stoppen: {"type":"stop"}
 
 			Regeln:
 			- "fahr/farm/hol/sammle mehr Holz" heisst: Holz abbauen. "mehr Diamanten" heisst: Diamanterz abbauen.
@@ -74,7 +77,7 @@ public final class Assistant {
 			  brauchen Eisen-Spitzhacke, antiker Schutt Diamant-Spitzhacke), sag das im reply und plane trotzdem nur was möglich ist.
 			- Fragen ohne Auftrag (z.B. "was hab ich im Inventar?") beantwortest du nur im reply mit "tasks": [] und "replace": false.
 			- "crafte/bau mir X" heisst: craft-Auftrag mit der Item-ID von X.
-			- Unmögliches (schmelzen, bauen, kämpfen) erklaerst du kurz im reply und gibst keine Aufträge dafür.
+			- Unmögliches (schmelzen, bauen, gezielt Monster jagen) erklaerst du kurz im reply und gibst keine Aufträge dafür.
 			""";
 
 	private Assistant() {}
@@ -162,6 +165,10 @@ public final class Assistant {
 					case "craft" -> {
 						int count = t.has("count") && !t.get("count").isJsonNull() ? t.get("count").getAsInt() : 1;
 						tasks.add(TaskFactory.craft(str(t, "item"), count));
+					}
+					case "food", "hunt" -> {
+						int count = t.has("count") && !t.get("count").isJsonNull() ? t.get("count").getAsInt() : 6;
+						tasks.add(new Task.Hunt(Math.clamp(count, 1, 64), false));
 					}
 					case "stop" -> stop = true;
 					default -> ChatLog.error("Unbekannter Auftrag von Groq: " + type);

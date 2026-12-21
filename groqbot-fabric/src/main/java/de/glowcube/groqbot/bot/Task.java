@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.function.Predicate;
 
 /** Ein Auftrag für den Bot. */
-public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft {
+public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft, Task.Hunt {
 	String label();
 
 	/** Blöcke abbauen, bis count Stueck (bzw. count Items) beisammen sind. */
@@ -68,6 +68,24 @@ public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft {
 		@Override
 		public String label() {
 			return label;
+		}
+	}
+
+	/** Tiere jagen, bis count Essens-Items im Inventar sind. auto = vom Bot selbst gestartet (Hunger). */
+	final class Hunt implements Task {
+		public final int count;
+		final boolean auto;
+		int kills;
+		int ticks;
+
+		public Hunt(int count, boolean auto) {
+			this.count = count;
+			this.auto = auto;
+		}
+
+		@Override
+		public String label() {
+			return "Essen besorgen";
 		}
 	}
 }

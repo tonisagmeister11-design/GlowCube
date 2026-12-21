@@ -17,7 +17,15 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -34,6 +42,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Set;
 import java.util.Random;
 
 /**
@@ -48,7 +57,7 @@ public final class Bot {
 
 	private enum Phase { FIND, SEARCH, FOLLOW, MINE, PICKUP }
 
-	private enum Purpose { TARGET, EXPLORE, ITEM, GOTO }
+	private enum Purpose { TARGET, EXPLORE, ITEM, GOTO, CHASE }
 
 	private final Deque<Task> queue = new ArrayDeque<>();
 	private final Random random = new Random();
@@ -102,8 +111,28 @@ public final class Bot {
 	private int eatTicks;
 	private int eatStartFood;
 
+	// Kampf: wer uns angreift, wird besiegt
+	private LivingEntity enemy;
+	private int fightTicks;
+	private float lastHealth = -1;
+	private int chaseFails;
+	private BlockPos chaseGoalPos;
+
+	// Erholen bei wenig Leben
+	private boolean resting;
+	private int restTicks;
+
+	// Jagd nach Essen
+	private static final Set<EntityType<?>> FOOD_ANIMALS = Set.of(EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP,
+			EntityTypes.CHICKEN, EntityTypes.RABBIT, EntityTypes.MOOSHROOM);
+	private LivingEntity prey;
+	private Vec3 preyDiedAt;
+	private int huntPickup;
+	private int huntCooldown;
+	private final IntOpenHashSet ignoredMobs = new IntOpenHashSet();
+
 	// Eingaben für diesen Tick
-	private boolean forward, jump, use;
+	private boolean forward, jump, use, sprint;
 	private float wantYaw, wantPitch;
 	private boolean wantLook;
 	private boolean keysHeld;
@@ -146,6 +175,7 @@ public final class Bot {
 		boolean was = isActive();
 		queue.clear();
 		endTask();
+		resting = false;
 		releaseKeys();
 		if (was && reason != null) ChatLog.bot(reason);
 	}
@@ -166,6 +196,13 @@ public final class Bot {
 		repaths = 0;
 		missingTool = false;
 		eatTicks = 0;
+		enemy = null;
+		fightTicks = 0;
+		chaseFails = 0;
+		chaseGoalPos = null;
+		prey = null;
+		preyDiedAt = null;
+		ignoredMobs.clear();
 		craftPhase = CraftPhase.PLAN;
 		craftWait = 0;
 		tablePos = null;
@@ -184,8 +221,13 @@ public final class Bot {
 				endTask();
 			}
 			keysHeld = false;
+			lastHealth = -1;
 			return;
 		}
+		float hp = p.getHealth();
+		boolean hurt = lastHealth >= 0 && hp < lastHealth - 0.01f;
+		lastHealth = hp;
+		if (huntCooldown > 0) huntCooldown--;
 		if (current == null) {
 			current = queue.poll();
 			if (current == null) {
@@ -205,24 +247,32 @@ public final class Bot {
 			stop("Ich bin gestorben - Aufträge abgebrochen.");
 			return;
 		}
-		if (!p.isCreative() && p.getHealth() <= BotConfig.get().minHealth) {
-			stop("Ich habe nur noch wenig Leben und höre lieber auf. Iss etwas und gib mir dann einen neuen Auftrag.");
-			return;
-		}
+		if (hurt && !p.isCreative()) onHurt(p);
 
 		ticks++;
 		forward = false;
 		jump = false;
 		use = false;
+		sprint = false;
 		wantLook = false;
 		miningPos = null;
 
 		if (p.isInWater() || p.isInLava()) jump = true;
 
-		if (!tickEating(p)) {
+		if (tickFight(mc, p, level)) {
+			// Verteidigen geht vor
+		} else if (tickEating(p, resting && !(current instanceof Task.Hunt) ? 19 : 14)) {
+			// isst gerade
+		} else if (tickRest(p)) {
+			// erholt sich
+		} else if (needsFood(p)) {
+			ChatLog.bot("Ich habe Hunger, aber nichts zu essen - ich jage kurz ein paar Tiere.");
+			pushFront(new Task.Hunt(4, true));
+		} else {
 			if (current instanceof Task.Mine m) tickMine(mc, p, level, m);
 			else if (current instanceof Task.GoTo g) tickGoto(p, level, g);
 			else if (current instanceof Task.Craft c) tickCraft(mc, p, level, c);
+			else if (current instanceof Task.Hunt h) tickHunt(mc, p, level, h);
 		}
 
 		if (current != null) {
@@ -895,7 +945,7 @@ public final class Bot {
 			onPathFailed();
 			return;
 		}
-		startSearch(p, level, goal, purpose == Purpose.ITEM ? 3000 : 20000, partialOk, purpose);
+		startSearch(p, level, goal, purpose == Purpose.ITEM || purpose == Purpose.CHASE ? 4000 : 20000, partialOk, purpose);
 	}
 
 	private void onPathFailed() {
@@ -915,6 +965,10 @@ public final class Bot {
 				gotoFails++;
 				phase = Phase.FIND;
 			}
+			case CHASE -> {
+				chaseFails++;
+				phase = Phase.FIND;
+			}
 		}
 	}
 
@@ -930,7 +984,7 @@ public final class Bot {
 					phase = Phase.FIND;
 				}
 			}
-			case EXPLORE, GOTO -> phase = Phase.FIND;
+			case EXPLORE, GOTO, CHASE -> phase = Phase.FIND;
 			case ITEM -> phase = Phase.PICKUP;
 		}
 	}
@@ -1025,7 +1079,7 @@ public final class Bot {
 	// ------------------------------------------------------------------ Essen
 
 	/** true = dieser Tick gehört dem Essen. */
-	private boolean tickEating(LocalPlayer p) {
+	private boolean tickEating(LocalPlayer p, int hungryAt) {
 		int food = p.getFoodData().getFoodLevel();
 		if (eatTicks > 0) {
 			eatTicks++;
@@ -1036,7 +1090,7 @@ public final class Bot {
 			use = true;
 			return true;
 		}
-		if (p.isCreative() || food > 6) return false;
+		if (p.isCreative() || food > hungryAt) return false;
 		int slot = findFood(p);
 		if (slot < 0) return false;
 		if (slot >= 9) {
@@ -1052,17 +1106,393 @@ public final class Bot {
 		return true;
 	}
 
+	/** Bestes essbares Item (am meisten Hunger, rohes Hühnchen nur zur Not). */
 	private static int findFood(LocalPlayer p) {
 		Inventory inv = p.getInventory();
+		int best = -1;
+		double bestScore = -1;
 		for (int i = 0; i < 36; i++) {
 			ItemStack st = inv.getItem(i);
-			if (st.isEmpty() || !st.has(DataComponents.FOOD)) continue;
-			Item it = st.getItem();
-			if (it == Items.ROTTEN_FLESH || it == Items.SPIDER_EYE || it == Items.POISONOUS_POTATO
-					|| it == Items.PUFFERFISH || it == Items.CHORUS_FRUIT || it == Items.SUSPICIOUS_STEW) continue;
-			return i;
+			if (!isGoodFood(st)) continue;
+			double score = st.get(DataComponents.FOOD).nutrition();
+			if (st.is(Items.CHICKEN)) score -= 10;
+			if (score > bestScore) {
+				bestScore = score;
+				best = i;
+			}
 		}
-		return -1;
+		return best;
+	}
+
+	private static boolean isGoodFood(ItemStack st) {
+		if (st.isEmpty() || !st.has(DataComponents.FOOD)) return false;
+		Item it = st.getItem();
+		return it != Items.ROTTEN_FLESH && it != Items.SPIDER_EYE && it != Items.POISONOUS_POTATO
+				&& it != Items.PUFFERFISH && it != Items.CHORUS_FRUIT && it != Items.SUSPICIOUS_STEW;
+	}
+
+	private static int foodCount(LocalPlayer p) {
+		Inventory inv = p.getInventory();
+		int n = 0;
+		for (int i = 0; i < 36; i++) {
+			ItemStack st = inv.getItem(i);
+			if (isGoodFood(st)) n += st.getCount();
+		}
+		return n;
+	}
+
+	// ------------------------------------------------------------------ Verteidigen
+
+	/** Wir haben Leben verloren: wer war das? */
+	private void onHurt(LocalPlayer p) {
+		DamageSource src = p.getLastDamageSource();
+		Entity e = src == null ? null : src.getEntity();
+		if (!(e instanceof LivingEntity attacker) || attacker == p || !attacker.isAlive() || attacker.distanceToSqr(p) > 32 * 32) return;
+		if (enemy == null) {
+			startFight(p, attacker);
+		} else if (attacker != enemy && attacker.distanceToSqr(p) < enemy.distanceToSqr(p)) {
+			enemy = attacker; // der nähere Angreifer zuerst
+			chaseFails = 0;
+		}
+	}
+
+	private void startFight(LocalPlayer p, LivingEntity attacker) {
+		if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+		enemy = attacker;
+		fightTicks = 0;
+		chaseFails = 0;
+		chaseGoalPos = null;
+		eatTicks = 0;
+		search = null;
+		path = null;
+		phase = Phase.FIND;
+		ChatLog.bot(name(attacker) + " greift mich an - ich wehre mich!");
+	}
+
+	/** true = dieser Tick gehört dem Kampf. */
+	private boolean tickFight(Minecraft mc, LocalPlayer p, ClientLevel level) {
+		if (enemy == null) return false;
+		if (!enemy.isAlive() || enemy.isRemoved()) {
+			if (enemy.isDeadOrDying()) ChatLog.bot(name(enemy) + " besiegt.");
+			LivingEntity next = nearbyAttacker(p, level);
+			if (next == null) {
+				endFight(p, level);
+				return false;
+			}
+			enemy = next;
+			chaseFails = 0;
+			chaseGoalPos = null;
+			ChatLog.bot("Da ist noch " + name(next) + ".");
+		}
+		if (++fightTicks > 20 * 45 || enemy.distanceToSqr(p) > 32 * 32 || chaseFails > 4) {
+			ChatLog.bot("Ich komme nicht an " + name(enemy) + " heran und mache weiter.");
+			endFight(p, level);
+			return false;
+		}
+		if (p.containerMenu != p.inventoryMenu) p.closeContainer();
+		status = "kämpfe gegen " + name(enemy);
+		chase(mc, p, level, enemy);
+		return true;
+	}
+
+	private void endFight(LocalPlayer p, ClientLevel level) {
+		enemy = null;
+		search = null;
+		path = null;
+		chaseGoalPos = null;
+		phase = Phase.FIND;
+		if (current instanceof Task.Craft) {
+			craftPhase = CraftPhase.PLAN;
+			// zur eigenen Werkbank zurück, falls wir weggelaufen sind
+			if (placedTable != null && level.getBlockState(placedTable).is(Blocks.CRAFTING_TABLE) && !inReach(p, placedTable)) {
+				BlockPos back = placedTable;
+				pushFront(new Task.GoTo("zurück zur Werkbank", back));
+			}
+		}
+	}
+
+	/** Weitere Monster, die uns gerade angreifen wollen. */
+	private LivingEntity nearbyAttacker(LocalPlayer p, ClientLevel level) {
+		LivingEntity best = null;
+		double bestD = Double.MAX_VALUE;
+		for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(10, 4, 10))) {
+			if (!(m instanceof Enemy) || !m.isAlive()) continue;
+			boolean neutral = m.getType() == EntityTypes.ENDERMAN || m.getType() == EntityTypes.ZOMBIFIED_PIGLIN
+					|| m.getType() == EntityTypes.PIGLIN;
+			double d = m.distanceToSqr(p);
+			if (!m.isAggressive() && (neutral || d > 9)) continue;
+			if (!p.hasLineOfSight(m)) continue;
+			if (d < bestD) {
+				bestD = d;
+				best = m;
+			}
+		}
+		return best;
+	}
+
+	/** Zum Entity laufen und zuschlagen, sobald es in Reichweite ist. */
+	private void chase(Minecraft mc, LocalPlayer p, ClientLevel level, LivingEntity e) {
+		selectWeapon(p);
+		boolean sees = p.hasLineOfSight(e);
+		double d2 = e.distanceToSqr(p);
+		boolean inRange = p.isWithinEntityInteractionRange(e, 0);
+		if (sees && (d2 < 7 * 7 && Math.abs(e.getY() - p.getY()) < 2.5 || inRange)) {
+			// direkt drauf zu
+			if (phase == Phase.SEARCH || phase == Phase.FOLLOW) {
+				search = null;
+				path = null;
+				phase = Phase.FIND;
+			}
+			chaseGoalPos = null;
+			lookAt(p, e.getBoundingBox().getCenter());
+			if (!inRange || d2 > 2.2 * 2.2) {
+				if (safeAhead(p, level, e.getX(), e.getZ())) {
+					moveToward(p, e.getX(), e.getZ(), false);
+					if (p.horizontalCollision && p.onGround()) jump = true;
+					sprint = d2 > 9 && p.getFoodData().getFoodLevel() > 6;
+				}
+			}
+			if (inRange) tryHit(mc, p, e);
+			return;
+		}
+		// per Weg hin (auch um Ecken und durch Wände graben)
+		BlockPos ep = e.blockPosition();
+		if (phase == Phase.SEARCH && purpose == Purpose.CHASE) {
+			stepSearch(p, level);
+		} else if (phase == Phase.FOLLOW && purpose == Purpose.CHASE
+				&& (chaseGoalPos == null || ep.distSqr(chaseGoalPos) <= 16)) {
+			followPath(p, level);
+		} else {
+			chaseGoalPos = ep;
+			final int tx = ep.getX(), ty = ep.getY(), tz = ep.getZ();
+			startSearch(p, level, new PathFinder.Goal() {
+				public boolean reached(int x, int y, int z) {
+					double dx = x - tx, dz = z - tz;
+					return dx * dx + dz * dz <= 4 && Math.abs(y - ty) <= 1;
+				}
+
+				public double heuristic(int x, int y, int z) {
+					return Math.sqrt((double) (x - tx) * (x - tx) + (double) (y - ty) * (y - ty) + (double) (z - tz) * (z - tz))
+							* PathFinder.walkCost();
+				}
+			}, 4000, true, Purpose.CHASE);
+		}
+		if (inRange && sees) tryHit(mc, p, e);
+	}
+
+	private void tryHit(Minecraft mc, LocalPlayer p, LivingEntity e) {
+		if (p.getAttackStrengthScale(0.5f) < 0.95f) return; // volle Kraft abwarten
+		if (Math.abs(Mth.wrapDegrees(wantYaw - p.getYRot())) > 45) return; // erst hinschauen
+		mc.gameMode.attack(p, e);
+		p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), false);
+	}
+
+	/** Schwert nehmen, sonst irgendein Werkzeug, sonst Faust. */
+	private void selectWeapon(LocalPlayer p) {
+		int slot = WorldUtil.bestWeaponSlot(p);
+		if (slot < 0) return;
+		if (slot >= 9) {
+			int hb = WorldUtil.spareHotbarSlot(p);
+			swapToHotbar(p, slot, hb);
+			slot = hb;
+		}
+		Inventory inv = p.getInventory();
+		if (inv.getSelectedSlot() != slot) inv.setSelectedSlot(slot);
+	}
+
+	/** Beim direkten Hinterherlaufen nicht in Lava oder tiefe Löcher rennen. */
+	private static boolean safeAhead(LocalPlayer p, ClientLevel level, double tx, double tz) {
+		double dx = tx - p.getX(), dz = tz - p.getZ();
+		double len = Math.sqrt(dx * dx + dz * dz);
+		if (len < 0.01) return true;
+		BlockPos ahead = BlockPos.containing(p.getX() + dx / len * 0.9, p.getY() + 0.2, p.getZ() + dz / len * 0.9);
+		if (WorldUtil.isDangerous(level.getBlockState(ahead)) || WorldUtil.isDangerous(level.getBlockState(ahead.above()))) return false;
+		for (int i = 1; i <= 4; i++) {
+			BlockState below = level.getBlockState(ahead.below(i));
+			if (WorldUtil.isDangerous(below)) return false;
+			if (!below.getCollisionShape(level, ahead.below(i)).isEmpty()) return true;
+		}
+		return false; // mehr als 3 Blöcke tief
+	}
+
+	private static String name(Entity e) {
+		return e.getName().getString();
+	}
+
+	// ------------------------------------------------------------------ Erholen und Essen besorgen
+
+	/** Wenig Leben: stehen bleiben, essen und warten, bis wieder genug Leben da ist. */
+	private boolean tickRest(LocalPlayer p) {
+		if (p.isCreative() || current instanceof Task.Hunt) return false;
+		float hp = p.getHealth(), max = p.getMaxHealth();
+		int min = BotConfig.get().minHealth;
+		if (!resting) {
+			if (hp > min) return false;
+			resting = true;
+			restTicks = 0;
+			ChatLog.bot("Ich habe nur noch wenig Leben - ich erhole mich kurz.");
+		}
+		int food = p.getFoodData().getFoodLevel();
+		if (hp >= Math.min(max, min + 8) || ++restTicks > 20 * 90) {
+			resting = false;
+			ChatLog.bot("Wieder fit - weiter geht's.");
+			return false;
+		}
+		if (food < 18 && findFood(p) < 0) {
+			// ohne Essen heilt man nicht: erst Essen besorgen
+			if (huntCooldown <= 0) {
+				ChatLog.bot("Zum Heilen brauche ich Essen - ich jage kurz ein paar Tiere.");
+				pushFront(new Task.Hunt(4, true));
+				return true;
+			}
+			resting = false;
+			return false;
+		}
+		status = "erhole mich (" + Math.round(hp) + "/" + Math.round(max) + " Leben)";
+		return true;
+	}
+
+	private boolean needsFood(LocalPlayer p) {
+		if (p.isCreative() || current instanceof Task.Hunt || huntCooldown > 0) return false;
+		if (current instanceof Task.Craft && craftPhase != CraftPhase.PLAN) return false; // erst fertig craften
+		return p.getFoodData().getFoodLevel() <= 12 && findFood(p) < 0;
+	}
+
+	private void tickHunt(Minecraft mc, LocalPlayer p, ClientLevel level, Task.Hunt h) {
+		int have = foodCount(p);
+		status = "Essen besorgen: " + have + "/" + h.count;
+		if (preyDiedAt == null && have >= h.count) {
+			finishTask(h.auto ? "Genug Essen dabei (" + have + ") - weiter geht's." : "Fertig: " + have + " Essen im Inventar.");
+			return;
+		}
+		if (++h.ticks > 20 * 180 || h.kills >= h.count + 6) {
+			endHunt(have > 0 ? "Ich habe erst " + have + " Essen gefunden, das muss reichen."
+					: "Ich finde hier keine Tiere zum Jagen.");
+			return;
+		}
+		// Drops des erlegten Tiers einsammeln
+		if (preyDiedAt != null) {
+			if (++huntPickup > 100) {
+				preyDiedAt = null;
+				return;
+			}
+			if (huntPickup < 6) return; // Drops kommen ein paar Ticks später an
+			Vec3 c = preyDiedAt;
+			ItemEntity item = null;
+			double bestD = Double.MAX_VALUE;
+			for (ItemEntity it : level.getEntitiesOfClass(ItemEntity.class, new AABB(c, c).inflate(5, 3, 5),
+					it -> it.isAlive() && it.getItem().has(DataComponents.FOOD))) {
+				double d = it.distanceToSqr(p);
+				if (d < bestD) {
+					bestD = d;
+					item = it;
+				}
+			}
+			if (item == null) {
+				if (huntPickup > 15) preyDiedAt = null;
+				return;
+			}
+			if (safeAhead(p, level, item.getX(), item.getZ())) {
+				moveToward(p, item.getX(), item.getZ(), true);
+				if (p.horizontalCollision && p.onGround()) jump = true;
+			}
+			return;
+		}
+		if (prey != null && (!prey.isAlive() || prey.isRemoved())) {
+			if (prey.isDeadOrDying()) {
+				h.kills++;
+				preyDiedAt = prey.position();
+				huntPickup = 0;
+			}
+			prey = null;
+			search = null;
+			path = null;
+			phase = Phase.FIND;
+			return;
+		}
+		if (prey == null || ticks % 40 == 0 && (phase == Phase.FOLLOW || phase == Phase.SEARCH) && purpose == Purpose.EXPLORE) {
+			LivingEntity found = findPrey(p, level);
+			if (found != null) {
+				if (found != prey) {
+					search = null;
+					path = null;
+					phase = Phase.FIND;
+					chaseFails = 0;
+					chaseGoalPos = null;
+				}
+				prey = found;
+				exploreCount = 0;
+			}
+		}
+		if (prey == null) {
+			huntExplore(p, level);
+			return;
+		}
+		if (chaseFails > 3) {
+			ignoredMobs.add(prey.getId());
+			prey = null;
+			search = null;
+			path = null;
+			phase = Phase.FIND;
+			return;
+		}
+		status = "jage " + name(prey) + " (" + have + "/" + h.count + " Essen)";
+		chase(mc, p, level, prey);
+	}
+
+	private LivingEntity findPrey(LocalPlayer p, ClientLevel level) {
+		LivingEntity best = null;
+		double bestScore = Double.MAX_VALUE;
+		for (Animal a : level.getEntitiesOfClass(Animal.class, p.getBoundingBox().inflate(48, 16, 48))) {
+			if (!FOOD_ANIMALS.contains(a.getType()) || !a.isAlive() || a.isBaby() || ignoredMobs.contains(a.getId())) continue;
+			double score = a.distanceToSqr(p);
+			if (a.getType() == EntityTypes.CHICKEN) score *= 2; // Hühnchen roh ist nicht so gut
+			if (a.getType() == EntityTypes.RABBIT) score *= 3; // schwer zu fangen
+			if (score < bestScore) {
+				bestScore = score;
+				best = a;
+			}
+		}
+		return best;
+	}
+
+	private void huntExplore(LocalPlayer p, ClientLevel level) {
+		if (phase == Phase.SEARCH && purpose == Purpose.EXPLORE) {
+			stepSearch(p, level);
+			return;
+		}
+		if (phase == Phase.FOLLOW && purpose == Purpose.EXPLORE) {
+			followPath(p, level);
+			return;
+		}
+		if (++exploreCount > 12) {
+			endHunt("Ich finde hier keine Tiere zum Jagen.");
+			return;
+		}
+		status = "suche Tiere zum Jagen ...";
+		BlockPos feet = feet(p);
+		int gx = feet.getX() + exploreDir.getStepX() * 40;
+		int gz = feet.getZ() + exploreDir.getStepZ() * 40;
+		startSearch(p, level, new PathFinder.Goal() {
+			public boolean reached(int x, int y, int z) {
+				double dx = x - gx, dz = z - gz;
+				return dx * dx + dz * dz <= 9;
+			}
+
+			public double heuristic(int x, int y, int z) {
+				double dx = x - gx, dz = z - gz;
+				return Math.sqrt(dx * dx + dz * dz) * PathFinder.walkCost();
+			}
+		}, 20000, true, Purpose.EXPLORE);
+	}
+
+	/** Jagd abbrechen; der unterbrochene Auftrag läuft danach weiter. */
+	private void endHunt(String msg) {
+		huntCooldown = 20 * 120; // erst in zwei Minuten wieder versuchen
+		resting = false;
+		ChatLog.bot(msg);
+		releaseKeys();
+		endTask();
 	}
 
 	// ------------------------------------------------------------------ Abbauen
@@ -1155,7 +1585,7 @@ public final class Bot {
 		o.keyUp.setDown(forward);
 		o.keyJump.setDown(jump);
 		o.keyUse.setDown(use);
-		o.keySprint.setDown(false);
+		o.keySprint.setDown(sprint && forward);
 		o.keyShift.setDown(false);
 		keysHeld = true;
 	}

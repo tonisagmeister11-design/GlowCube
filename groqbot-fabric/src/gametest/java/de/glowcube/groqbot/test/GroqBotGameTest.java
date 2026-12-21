@@ -18,6 +18,12 @@ import java.util.List;
 public class GroqBotGameTest implements FabricClientGameTest {
 	private static final Logger LOG = LoggerFactory.getLogger("groqbot-test");
 
+	private static int zombies(net.minecraft.server.MinecraftServer sv) {
+		int n = 0;
+		for (var e : sv.overworld().getAllEntities()) if (e.getType() == net.minecraft.world.entity.EntityTypes.ZOMBIE && e.isAlive()) n++;
+		return n;
+	}
+
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
 		try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -125,7 +131,77 @@ public class GroqBotGameTest implements FabricClientGameTest {
 			LOG.info("Leiter-Test: {} Leitern nach {} Ticks", ladders, t);
 			if (ladders < 3) throw new AssertionError("Zu wenig Leitern: " + ladders);
 
-			// 3) Menue oeffnen und Bildschirmfoto
+			// 6) Verteidigen: beim Holzfällen greift ein Zombie an -> mit dem Schwert aus dem Inventar besiegen
+			BlockPos f = sp.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().getFirst().blockPosition());
+			int fx = f.getX(), fy = f.getY(), fz = f.getZ();
+			for (String c : new String[] {
+					"difficulty easy",
+					"time set day",
+					"clear @a",
+					"fill " + (fx - 14) + " " + (fy - 1) + " " + (fz - 14) + " " + (fx + 14) + " " + (fy - 1) + " " + (fz + 14) + " minecraft:stone",
+					"fill " + (fx - 14) + " " + fy + " " + (fz - 14) + " " + (fx + 14) + " " + (fy + 8) + " " + (fz + 14) + " minecraft:air",
+					"fill " + (fx + 7) + " " + fy + " " + (fz + 1) + " " + (fx + 7) + " " + (fy + 4) + " " + (fz + 1) + " minecraft:oak_log",
+					"item replace entity @a container.20 with minecraft:stone_sword",
+					"give @a minecraft:wooden_pickaxe",
+					"give @a minecraft:bread 8",
+			}) sp.getServer().runCommand(c);
+			sp.getConnection().waitForClientboundPackets();
+			ctx.waitTicks(5);
+			ctx.runOnClient(mc -> Bot.INSTANCE.enqueue(List.of(TaskFactory.wood(4)), true));
+			ctx.waitTicks(10);
+			sp.getServer().runCommand("summon minecraft:zombie " + (fx - 4) + " " + fy + " " + (fz - 2) + " {PersistenceRequired:1b}");
+			sp.getServer().runCommand("effect give @e[type=minecraft:zombie] minecraft:fire_resistance infinite 0 true");
+			t = sp.getServer().waitFor(sv -> zombies(sv) == 0, 20 * 60);
+			boolean swordInHotbar = ctx.computeOnClient(mc -> {
+				var inv = mc.player.getInventory();
+				for (int i = 0; i < 9; i++) if (inv.getItem(i).is(Items.STONE_SWORD)) return true;
+				return false;
+			});
+			float hp = ctx.computeOnClient(mc -> mc.player.getHealth());
+			LOG.info("Kampf-Test: Zombie besiegt nach {} Ticks, Schwert in der Hotbar={}, Leben={}", t, swordInHotbar, hp);
+			if (!swordInHotbar) throw new AssertionError("Schwert wurde nicht genommen");
+			t = ctx.waitFor(mc -> !Bot.INSTANCE.isActive(), 20 * 120);
+			int logs6 = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.OAK_LOG));
+			LOG.info("Kampf-Test: danach weiter Holz gefällt: {} Stämme nach {} Ticks", logs6, t);
+			if (logs6 < 4) throw new AssertionError("Nach dem Kampf nicht weitergemacht: " + logs6);
+
+			// 7) Hunger ohne Essen: Kühe jagen, essen, dann den Auftrag fertig machen
+			f = sp.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayers().getFirst().blockPosition());
+			int hx = f.getX(), hy = f.getY(), hz = f.getZ();
+			for (String c : new String[] {
+					"time set day",
+					"clear @a",
+					"fill " + (hx - 16) + " " + (hy - 1) + " " + (hz - 16) + " " + (hx + 16) + " " + (hy - 1) + " " + (hz + 16) + " minecraft:grass_block",
+					"fill " + (hx - 16) + " " + hy + " " + (hz - 16) + " " + (hx + 16) + " " + (hy + 8) + " " + (hz + 16) + " minecraft:air",
+					"fill " + (hx - 8) + " " + hy + " " + (hz + 6) + " " + (hx - 8) + " " + (hy + 4) + " " + (hz + 6) + " minecraft:birch_log",
+					"give @a minecraft:wooden_sword",
+			}) sp.getServer().runCommand(c);
+			for (int i = 0; i < 5; i++) {
+				sp.getServer().runCommand("summon minecraft:cow " + (hx + 6 + i) + " " + hy + " " + (hz - 5 + 2 * i) + " {Age:0}");
+			}
+			sp.getServer().runOnServer(sv -> {
+				var pl = sv.getPlayerList().getPlayers().getFirst();
+				pl.getFoodData().setFoodLevel(8);
+				pl.getFoodData().setSaturation(0);
+			});
+			sp.getConnection().waitForClientboundPackets();
+			ctx.waitTicks(5);
+			ctx.runOnClient(mc -> Bot.INSTANCE.enqueue(List.of(TaskFactory.wood(3)), true));
+			t = ctx.waitFor(mc -> !Bot.INSTANCE.isActive(), 20 * 240);
+			int food = ctx.computeOnClient(mc -> mc.player.getFoodData().getFoodLevel());
+			int beef = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.BEEF));
+			int birch = ctx.computeOnClient(mc -> Bot.countItem(mc.player, Items.BIRCH_LOG));
+			int cowsLeft = sp.getServer().computeOnServer(sv -> {
+				int n = 0;
+				for (var e : sv.overworld().getAllEntities()) if (e.getType() == net.minecraft.world.entity.EntityTypes.COW) n++;
+				return n;
+			});
+			LOG.info("Hunger-Test: Hunger={} rohes Rind={} Kuehe uebrig={} Birke={} nach {} Ticks", food, beef, cowsLeft, birch, t);
+			if (food <= 8) throw new AssertionError("Nichts gegessen, Hunger=" + food);
+			if (birch < 3) throw new AssertionError("Nach dem Jagen nicht weitergemacht: " + birch);
+			sp.getServer().runCommand("difficulty peaceful");
+
+			// Menue oeffnen und Bildschirmfoto
 			ctx.setScreen(GroqScreen::new);
 			ctx.waitTicks(10);
 			ctx.takeScreenshot("groqbot-menu");
