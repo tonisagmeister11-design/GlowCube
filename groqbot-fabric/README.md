@@ -4,7 +4,7 @@ Ein Client-Mod, mit dem du deinem Minecraft-Spieler in normalen Sätzen sagst, w
 Eine KI über **Groq** (groq.com, Standard: GPT-OSS 120B) übersetzt deinen Satz in Aufträge, und der Bot erledigt sie selbst:
 hinlaufen, graben, abbauen, Drops einsammeln und craften.
 
-> „fahr mehr Holz“ · „hol mir 5 Diamanten“ · „crafte mir eine Steinspitzhacke“ · „bau mir 3 Leitern“
+> „fahr mehr Holz“ · „hol mir 5 Diamanten“ · „crafte mir eine Steinspitzhacke“ · „bau mir 3 Leitern“ · „finde den Seed heraus“
 
 ![Menü](docs/menu.png)
 
@@ -13,7 +13,8 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 1. [Fabric Loader](https://fabricmc.net/use/installer/) für **Minecraft 26.4** installieren (Loader 0.20.1 oder neuer).
 2. [Fabric API](https://modrinth.com/mod/fabric-api) für 26.4 in den `mods`-Ordner legen.
 3. Die fertige Mod als ZIP von der [Download-Seite](https://claude.ai/artifact/8X4z1VTxhWEiPPuXj1fStT) laden, entpacken und
-   `groqbot-1.3.0.jar` ebenfalls in den `mods`-Ordner legen.
+   `groqbot-1.4.0.jar` ebenfalls in den `mods`-Ordner legen. SeedCrackerX ist schon eingebaut, das brauchst du
+   nicht extra (falls du es schon hast: die alte `seedcrackerX-…jar` aus dem `mods`-Ordner nehmen).
 4. Minecraft mit dem Fabric-Profil starten. Du brauchst **Java 25** (der Minecraft-Launcher bringt das mit).
 
 ## Benutzung
@@ -24,7 +25,7 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 * Beim ersten Mal auf **Einstellungen** gehen und deinen Groq-API-Key eintragen.
   Den Key gibt es auf [console.groq.com/keys](https://console.groq.com/keys). Mit **Key testen** siehst du gleich, ob er funktioniert.
 * Dann unten reinschreiben, was der Bot tun soll, und **Enter** drücken.
-* Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten, Spitzhacke, Essen** starten sofort einen Auftrag. Dafür braucht es
+* Die Knöpfe **Holz, Stein, Kohle, Eisen, Diamanten, Spitzhacke, Essen, Seed** starten sofort einen Auftrag. Dafür braucht es
   keine KI und keinen Key. „Spitzhacke“ craftet die beste, für die das Material da ist.
 * **Der Bot spielt im Hintergrund weiter**: Drückst du Escape, öffnest das GroqBot-Menü oder den Chat oder wechselst
   du mit Alt+Tab in ein anderes Fenster, arbeitet er weiter. Das Spiel wird nicht angehalten, solange er einen Auftrag
@@ -98,10 +99,49 @@ Das passiert automatisch, solange der Bot einen Auftrag hat – Groq wird dafür
 * Er steht nie über Luft, wenn er nach unten gräbt, und meidet Lava, Feuer, Magma und Kakteen.
 * Truhen, Öfen, Betten, Türen, Werkbänke und andere Blöcke mit Inhalt lässt er in Ruhe.
 
+### Seed herausfinden (SeedCrackerX eingebaut)
+
+In GroqBot steckt [SeedCrackerX](https://github.com/19MisterX98/SeedcrackerX) von KaptainWutax und 19MisterX98,
+von 26.2/26.3 auf **26.4** portiert. Sag „finde den Seed heraus“ (oder drück den Knopf **Seed**):
+
+* **Bist du selbst Host** (Einzelspieler, per Essential eingeladen, LAN), liest der Bot den Seed sofort aus der Welt.
+  Willst du ihn trotzdem knacken lassen, stell `seedFromHost` auf `false`.
+* **Bist du bei jemand anderem** (dein Freund ist Host), läuft der Bot in langen Strecken durch die Welt.
+  SeedCrackerX schaut sich dabei jeden neuen Chunk an: Wüsten- und Dschungeltempel, Hexenhütten, Iglus,
+  Schiffswracks, Außenposten, Ozeanmonumente, vergrabene Schätze, **verlassene Lager** (neu in 26.x),
+  Dungeons und die Biome. Aus genug Strukturen rechnet es die unteren 48 Bit des Seeds aus, die letzten 16 Bit kommen
+  aus Dungeons oder aus den Biomen. Der Bot meldet zwischendurch den Fortschritt und am Ende den Seed.
+  Das Knacken läuft auch nebenbei, bei jedem anderen Auftrag. Im Test hat es nach rund 10 besuchten Strukturen
+  (Tempel, Hexenhütte, Iglu, Schiffswrack, Lager) ohne Host-Zugriff in gut 30 Sekunden geklappt.
+  Wie lange es bei dir dauert, hängt davon ab, wie schnell der Bot auf solche Strukturen stößt – Minenschächte,
+  Ozeanruinen, Ruinenportale und Dörfer helfen SeedCrackerX nicht.
+* Gefundene Seeds merkt er sich pro Welt/Server. Sagst du ihm den Seed („der Seed ist 123“), nimmt er den.
+
+**Was für 26.4 angepasst wurde:**
+
+* 26.4 schickt den „gehashten Seed“ nicht mehr an den Client – damit hat SeedCrackerX bisher die letzten 16 Bit
+  gefunden. Stattdessen werden die Biome jetzt Block für Block schon auf dem Server mit diesem Hash „verwackelt“.
+  Neu eingebaut: Der Cracker rechnet für jeden Kandidaten mit **Minecrafts eigenem 26.4-Biomgenerator** samt dieser
+  Verwacklung nach und vergleicht mit dem, was dein Client sieht. Das ist exakt und kennt auch alle neuen Biome
+  (Kirschhain, Bleicher Garten, Tupfenwald, Eishöhlen, Schwefelhöhlen …), die die alte Biom-Bibliothek nicht kennt.
+* Neue Struktur **verlassenes Lager** (Abstand 37, Trennung 8, Salt 91231127): eigener Finder, der die 180 Zelt-Vorlagen
+  aus dem Spiel lädt und das Zelt in allen Drehungen erkennt.
+* Feature-Nummern aus dem 26.4-Generator ausgelesen (Smaragderz ist jetzt Nr. 54, vorher 17).
+* Neue Render- und Welt-APIs von 26.4 (Strukturen werden mit normalen Linien umrandet).
+* Die Online-Seed-Datenbank ist aus, weil sie den gehashten Seed brauchte.
+* Alle Struktur-Finder wurden in einer echten 26.4-Welt an natürlich generierten Strukturen geprüft. Nicht
+  bestätigt sind gestrandete Schiffswracks (nur teilweise) und Trial Chambers (deren Finder sucht ein einzelnes
+  Endstück; im Test nicht gefunden).
+
+**Diamanten mit dem Seed:** Kennt der Bot den Seed, rechnet er für jeden Chunk aus, wo Minecraft Diamanterz
+hingesetzt hat (je Diamant-Feature der erste Klumpen, exakt wie der Generator). Sind in deiner Sichtweite keine
+Diamanten, läuft er auf −58 direkt zur nächsten vorhergesagten Stelle außerhalb der Sichtweite. Groq kennt die nächsten
+Stellen auch: „wo sind Diamanten?“ beantwortet es mit Koordinaten. Im Test lagen an 81 % der vorhergesagten
+Stellen wirklich Diamanten (an zufälligen Stellen: 15 %) – wo nicht, war dort eine Höhle.
+
 ### Was er (noch) nicht kann
 
-Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), gezielt Monster jagen, Truhen benutzen und den Seed einer Welt
-herausfinden.
+Schmelzen (Ofen), Blöcke setzen (Brücken, Säulen), gezielt Monster jagen und Truhen benutzen.
 Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann auch.
 
 ## Einstellungen (`config/groqbot.json`)
@@ -115,21 +155,39 @@ Fleisch braten geht deshalb auch nicht, er isst es roh. Groq sagt dir das dann a
 | `dropJunk` | `true` | bei vollem Inventar wertlosen Kram wegwerfen, um Erze einzusammeln |
 | `minHealth` | `8` | bei so wenig Leben (halbe Herzen) macht der Bot eine Pause zum Erholen |
 | `echoToChat` | `true` | Antworten zusätzlich im Chat anzeigen (nur für dich sichtbar) |
+| `seedFromHost` | `true` | bist du Host, den Seed direkt aus der Welt lesen statt ihn zu knacken |
+| `seeds` | `{}` | gefundene Seeds pro Welt/Server |
+
+SeedCrackerX hat eigene Einstellungen (`config/seedcracker.json`, im Spiel mit `/seedcracker gui`).
 
 ## Hinweise
 
 * Pro Nachricht geht eine Anfrage an Groq raus. Je nach Groq-Tarif ist das kostenlos (mit Limits) oder kostet ein paar
   Cent. Die Knöpfe brauchen gar keine Anfrage.
-* Auf Servern ist so ein Bot oft verboten. Lies die Regeln, bevor du ihn dort benutzt.
+* Auf Servern ist so ein Bot oft verboten, Seed-Knacken auch. Lies die Regeln, bevor du ihn dort benutzt.
+* SeedCrackerX: MIT-Lizenz, © KaptainWutax und 19MisterX98 (`seedcracker/LICENSE`). Mit dabei sind dessen
+  Bibliotheken (SeedFinding, LattiCG) und Cloth Config, jeweils unter ihren eigenen Lizenzen.
 
 ## Selbst bauen
 
 ```bash
 cd groqbot-fabric
-./gradlew build          # Ergebnis: build/libs/groqbot-1.3.0.jar (Java 25 nötig)
+./gradlew build          # Ergebnis: build/libs/groqbot-1.4.0.jar (Java 25 nötig), SeedCrackerX steckt drin
 ```
 
-Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft neun Abläufe:
+Automatischer Test im echten Spiel. Zuerst die Seed-Funktionen in einer normalen Welt mit Seed 4242:
+
+* Als Host kennt der Bot den Seed sofort.
+* Die Feature-Nummern im echten 26.4-Generator stimmen mit dem Bot überein (Diamanten 39–42).
+* Vorhersage gegen die echte Welt: In 13×13 Chunks liegt an mindestens der Hälfte der vorhergesagten Stellen
+  wirklich Diamanterz (Ergebnis: 272 von 333) und deutlich öfter als an verschobenen Stellen.
+* Ein per `/place` gesetztes verlassenes Lager wird erkannt, mit der richtigen Chunk-Ecke.
+* Der Vanilla-Biomvergleich akzeptiert den richtigen Seed und lehnt 200 falsche ab.
+* Die Struktur-Finder erkennen natürlich generierte Wüsten- und Dschungeltempel, Hexenhütten, Iglus, Schiffswracks,
+  vergrabene Schätze, Ozeanmonumente und Außenposten (per `locate` gesucht und hingereist).
+* Ohne Host-Zugriff knackt SeedCrackerX den Seed aus diesen Strukturen und den Biomen (Ergebnis: 4242 nach ~33 s).
+
+Danach baut er eine flache Testwelt und prüft neun Abläufe:
 
 1. 12 Holz farmen.
 2. Groq-Antwort „crafte eine Holzspitzhacke“ auswerten: Bretter, Stöcke, Werkbank aufstellen und wieder abbauen.
@@ -145,6 +203,7 @@ Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft neun Abläu
 
 ```bash
 ./gradlew runClientGameTest
+./gradlew runClientGameTest -PonlySeedTest   # nur die Seed-Tests
 # ohne Bildschirm (Linux): Xvfb :77 +extension GLX & DISPLAY=:77 SDL_VIDEO_FORCE_EGL=1 ./gradlew runClientGameTest
 ```
 
@@ -165,3 +224,9 @@ Automatischer Test im echten Spiel. Er baut eine Testwelt und prüft neun Abläu
 | `gui/GroqScreen.java`, `gui/SettingsScreen.java` | Menüs |
 | `mixin/*` | Abbauen ohne Maustaste, Spiel läuft bei offenem Menü weiter, Werkbank ohne Fenster |
 | `mixin/MinecraftMixin.java` | lässt den Bot abbauen, ohne dass Vanilla abbricht |
+| `seed/SeedManager.java` | Seed der Welt: vom Host, von SeedCrackerX oder gespeichert |
+| `seed/OrePredictor.java` | Diamant-Stellen aus dem Seed (wie der 26.4-Generator) |
+| `seed/SeedHook.java` | bekommt den geknackten Seed von SeedCrackerX |
+| `seedcracker/` | SeedCrackerX, auf 26.4 portiert (Unterprojekt, wird ins Jar gepackt) |
+| `seedcracker/…/VanillaBiomeSearch.java` | neu: letzte 16 Bit über den 26.4-Biomgenerator |
+| `seedcracker/…/AbandonedCampFinder.java` | neu: Finder für verlassene Lager |

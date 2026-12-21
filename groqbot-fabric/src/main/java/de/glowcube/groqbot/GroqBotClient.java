@@ -38,6 +38,7 @@ public class GroqBotClient implements ClientModInitializer {
 			while (stopKey.consumeClick()) {
 				Bot.INSTANCE.stop("Gestoppt (Taste).");
 			}
+			de.glowcube.groqbot.seed.SeedManager.INSTANCE.tick(mc);
 			Bot.INSTANCE.tick(mc);
 		});
 		LOG.info("GroqBot geladen - Menü mit {}", menuKey.getTranslatedKeyMessage().getString());

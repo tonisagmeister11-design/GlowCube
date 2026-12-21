@@ -7,7 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.function.Predicate;
 
 /** Ein Auftrag für den Bot. */
-public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft, Task.Hunt {
+public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft, Task.Hunt, Task.Seed {
 	String label();
 
 	/** Blöcke abbauen, bis count Stueck (bzw. count Items) beisammen sind. */
@@ -86,6 +86,22 @@ public sealed interface Task permits Task.Mine, Task.GoTo, Task.Craft, Task.Hunt
 		@Override
 		public String label() {
 			return "Essen besorgen";
+		}
+	}
+
+	/** Herumlaufen, bis SeedCrackerX den Seed der Welt kennt (Strukturen, Dungeons, Biome sammeln). */
+	final class Seed implements Task {
+		public final int maxMinutes;
+		int ticks;
+		int legs;
+
+		public Seed(int maxMinutes) {
+			this.maxMinutes = maxMinutes;
+		}
+
+		@Override
+		public String label() {
+			return "Seed herausfinden";
 		}
 	}
 }

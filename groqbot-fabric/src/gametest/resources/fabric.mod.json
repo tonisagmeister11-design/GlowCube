@@ -5,7 +5,7 @@
 	"name": "GroqBot Test",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["de.glowcube.groqbot.test.GroqBotGameTest"]
+		"fabric-client-gametest": ["de.glowcube.groqbot.test.SeedGameTest", "de.glowcube.groqbot.test.GroqBotGameTest"]
 	},
 	"depends": {
 		"groqbot": "*"

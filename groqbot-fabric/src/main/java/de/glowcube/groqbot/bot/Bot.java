@@ -2,6 +2,8 @@ package de.glowcube.groqbot.bot;
 
 import de.glowcube.groqbot.BotConfig;
 import de.glowcube.groqbot.ChatLog;
+import de.glowcube.groqbot.seed.OrePredictor;
+import de.glowcube.groqbot.seed.SeedManager;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -198,6 +200,8 @@ public final class Bot {
 		exploreCount = 0;
 		gotoFails = 0;
 		repaths = 0;
+		predictedTarget = null;
+		predictedDone.clear();
 		missingTool = false;
 		eatTicks = 0;
 		enemy = null;
@@ -279,6 +283,7 @@ public final class Bot {
 			else if (current instanceof Task.GoTo g) tickGoto(p, level, g);
 			else if (current instanceof Task.Craft c) tickCraft(mc, p, level, c);
 			else if (current instanceof Task.Hunt h) tickHunt(mc, p, level, h);
+			else if (current instanceof Task.Seed sd) tickSeed(p, level, sd);
 		}
 
 		if (current != null) {
@@ -382,6 +387,7 @@ public final class Bot {
 			}
 			target = c;
 			exploreCount = 0;
+			predictedTarget = null;
 			debug("Ziel {} ({}), Spieler {}", c, s.getBlock(), feet);
 			if (inReach(p, c)) {
 				phase = Phase.MINE;
@@ -402,12 +408,13 @@ public final class Bot {
 					+ ", habe aber kein passendes Werkzeug dafür (z.B. eine bessere Spitzhacke).");
 			return;
 		}
+		if (cands.isEmpty()) aimAtPredicted(p, level, t);
 		explore(p, level, t);
 	}
 
 	private void explore(LocalPlayer p, ClientLevel level, Task.Mine t) {
 		debug("Erkunden #{} Richtung {}", exploreCount + 1, exploreDir);
-		if (++exploreCount > 30) {
+		if (++exploreCount > (predictedTarget != null ? 80 : 30)) {
 			stop("Ich finde hier keine " + t.label + " mehr. Geh woanders hin und versuch es nochmal.");
 			return;
 		}
@@ -417,7 +424,7 @@ public final class Bot {
 			return;
 		}
 		BlockPos feet = feet(p);
-		status = t.label + ": suche ...";
+		status = t.label + (predictedTarget != null ? ": laufe zu Diamanten laut Seed bei " + predictedTarget.toShortString() : ": suche ...");
 		if (t.targetY != null && feet.getY() - t.targetY > 2) {
 			status = t.label + ": grabe auf die beste Höhe " + t.targetY;
 			double fx = feet.getX() + exploreDir.getStepX() * 1000.0, fz = feet.getZ() + exploreDir.getStepZ() * 1000.0;
@@ -452,6 +459,111 @@ public final class Bot {
 				double h = Math.sqrt(dx * dx + dz * dz);
 				if (ty != null) h += Math.abs(y - ty);
 				return h * PathFinder.walkCost();
+			}
+		}, 20000, true, Purpose.EXPLORE);
+	}
+
+	// ------------------------------------------------------------------ Seed
+
+	/** Wohin der Bot laut Seed läuft, weil in Sichtweite keine Diamanten sind. */
+	private BlockPos predictedTarget;
+	private final LongOpenHashSet predictedDone = new LongOpenHashSet();
+
+	/**
+	 * Mit bekanntem Seed: der nächste vorhergesagte Diamant-Klumpen außerhalb der geladenen Chunks
+	 * bestimmt die Richtung zum Erkunden. Sobald die Chunks dort geladen sind, sieht der Bot die echten Erze.
+	 */
+	private void aimAtPredicted(LocalPlayer p, ClientLevel level, Task.Mine t) {
+		java.util.OptionalLong seed = SeedManager.INSTANCE.seed();
+		if (seed.isEmpty() || level.dimension() != net.minecraft.world.level.Level.OVERWORLD
+				|| !t.blocks.test(Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState())) {
+			predictedTarget = null;
+			return;
+		}
+		BlockPos feet = feet(p);
+		if (predictedTarget != null && (level.hasChunk(predictedTarget.getX() >> 4, predictedTarget.getZ() >> 4)
+				&& horizDist(p, predictedTarget) < 16 * scanRadius() - 8)) {
+			// Chunk geladen und nah genug zum Scannen: hier war nichts (Höhle o.ä.) - nächsten nehmen
+			predictedDone.add(predictedTarget.asLong());
+			predictedTarget = null;
+		}
+		if (predictedTarget == null) {
+			predictedTarget = nearestPredicted(seed.getAsLong(), level, feet);
+			if (predictedTarget != null) {
+				debug("Diamant laut Seed bei {}", predictedTarget);
+				ChatLog.bot("In Sichtweite sind keine Diamanten - laut Seed liegen welche bei "
+						+ predictedTarget.toShortString() + ", ich gehe hin.");
+			}
+		}
+		if (predictedTarget != null) {
+			double dx = predictedTarget.getX() - feet.getX(), dz = predictedTarget.getZ() - feet.getZ();
+			exploreDir = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST)
+					: (dz > 0 ? Direction.SOUTH : Direction.NORTH);
+		}
+	}
+
+	/** Nächster vorhergesagter Klumpen auf guter Höhe in noch nicht gescannten Chunks. */
+	private BlockPos nearestPredicted(long seed, ClientLevel level, BlockPos feet) {
+		int pcx = feet.getX() >> 4, pcz = feet.getZ() >> 4, scan = scanRadius();
+		BlockPos best = null;
+		double bestD = Double.MAX_VALUE;
+		for (int r = scan; r <= scan + 12 && best == null; r++) {
+			for (int cx = pcx - r; cx <= pcx + r; cx++) {
+				for (int cz = pcz - r; cz <= pcz + r; cz++) {
+					if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) != r) continue;
+					for (OrePredictor.Spot s : OrePredictor.diamonds(seed, cx, cz, level.getMinY(), level.getHeight())) {
+						BlockPos b = s.pos();
+						if (b.getY() > -48 || predictedDone.contains(b.asLong())) continue;
+						double d = b.distSqr(feet);
+						if (d < bestD) {
+							bestD = d;
+							best = b;
+						}
+					}
+				}
+			}
+		}
+		return best;
+	}
+
+	/** Die Welt erkunden, bis SeedCrackerX genug Strukturen, Dungeons und Biome gesehen hat. */
+	private void tickSeed(LocalPlayer p, ClientLevel level, Task.Seed s) {
+		s.ticks++;
+		java.util.OptionalLong seed = SeedManager.INSTANCE.seed();
+		if (seed.isPresent()) {
+			finishTask("Seed gefunden: " + seed.getAsLong() + " (" + SeedManager.INSTANCE.source() + ")");
+			return;
+		}
+		if (s.ticks > s.maxMinutes * 60 * 20) {
+			finishTask("Nach " + s.maxMinutes + " Minuten habe ich den Seed noch nicht (" + SeedManager.progress()
+					+ "). Sag einfach nochmal \"finde den Seed\", dann laufe ich weiter.");
+			return;
+		}
+		if (s.ticks % (20 * 60) == 0) ChatLog.bot("Seed-Suche läuft: " + SeedManager.progress());
+		status = "Seed suchen (" + SeedManager.progress() + ")";
+		if (phase == Phase.SEARCH) {
+			stepSearch(p, level);
+			return;
+		}
+		if (phase == Phase.FOLLOW) {
+			followPath(p, level);
+			return;
+		}
+		// In langen geraden Strecken laufen: so kommen die meisten neuen Chunks (mit Strukturen und Dungeons) in Sicht.
+		// Alle 8 Strecken ein Haken, damit er nicht ewig in eine Richtung läuft.
+		if (++s.legs % 8 == 0) exploreDir = exploreDir.getClockWise();
+		BlockPos feet = feet(p);
+		int gx = feet.getX() + exploreDir.getStepX() * 48;
+		int gz = feet.getZ() + exploreDir.getStepZ() * 48;
+		startSearch(p, level, new PathFinder.Goal() {
+			public boolean reached(int x, int y, int z) {
+				double dx = x - gx, dz = z - gz;
+				return dx * dx + dz * dz <= 16;
+			}
+
+			public double heuristic(int x, int y, int z) {
+				double dx = x - gx, dz = z - gz;
+				return Math.sqrt(dx * dx + dz * dz) * PathFinder.walkCost();
 			}
 		}, 20000, true, Purpose.EXPLORE);
 	}

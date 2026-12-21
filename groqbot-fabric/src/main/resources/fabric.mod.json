@@ -12,13 +12,17 @@
 	"entrypoints": {
 		"client": [
 			"de.glowcube.groqbot.GroqBotClient"
+		],
+		"seedcrackerx": [
+			"de.glowcube.groqbot.seed.SeedHook"
 		]
 	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.4",
 		"java": ">=25",
-		"fabric-api": "*"
+		"fabric-api": "*",
+		"seedcrackerx": "*"
 	},
 	"mixins": [
 		"groqbot.mixins.json"

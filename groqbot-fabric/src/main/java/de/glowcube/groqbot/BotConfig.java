@@ -25,6 +25,10 @@ public final class BotConfig {
 	public int scanChunks = 0;
 	/** Bei vollem Inventar wertlose Blöcke (Erde, Stein, Kies ...) wegwerfen, um Erze aufzusammeln. */
 	public boolean dropJunk = true;
+	/** Bist du selbst Host (Einzelspieler, Essential, LAN), liest der Bot den Seed direkt aus der Welt. */
+	public boolean seedFromHost = true;
+	/** Gefundene Seeds pro Welt/Server. */
+	public java.util.Map<String, Long> seeds = new java.util.HashMap<>();
 	/** Version der Datei, damit alte Standardwerte angepasst werden können. */
 	public int configVersion = 2;
 	/** Bei so wenig Herzen (halbe Herzen) haelt der Bot an. */
@@ -53,6 +57,7 @@ public final class BotConfig {
 						c.configVersion = 2;
 					}
 					c.scanChunks = Math.max(0, Math.min(16, c.scanChunks));
+					if (c.seeds == null) c.seeds = new java.util.HashMap<>();
 					return c;
 				}
 			}

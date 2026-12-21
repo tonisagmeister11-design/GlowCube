@@ -41,11 +41,11 @@ public class GroqScreen extends Screen {
 
 		// Schnellknöpfe: laufen ohne KI, sofort
 		int qy = height - 76;
-		String[] names = {"Holz", "Stein", "Kohle", "Eisen", "Diamanten", "Spitzhacke", "Essen"};
+		String[] names = {"Holz", "Stein", "Kohle", "Eisen", "Diamanten", "Spitzhacke", "Essen", "Seed"};
 		List<Supplier<Task>> quick = List.of(
 				() -> TaskFactory.wood(32), () -> TaskFactory.stone(64), () -> TaskFactory.coal(32),
 				() -> TaskFactory.iron(16), () -> TaskFactory.diamonds(5), TaskFactory::bestPickaxe,
-				() -> new Task.Hunt(6, false));
+				() -> new Task.Hunt(6, false), () -> new Task.Seed(30));
 		int qw = (panelW - (names.length - 1) * 4) / names.length;
 		for (int i = 0; i < names.length; i++) {
 			Supplier<Task> s = quick.get(i);

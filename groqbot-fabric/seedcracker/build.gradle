@@ -1,0 +1,64 @@
+// SeedCrackerX (MIT, KaptainWutax & 19MisterX98), auf Minecraft 26.4 portiert und in GroqBot eingebaut.
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+base {
+	archivesName = "seedcrackerx"
+	version = "2.16.2+26.4"
+	group = "kaptainwutax"
+}
+
+loom {
+	accessWidenerPath = file('src/main/resources/seedcrackerx.aw')
+}
+
+repositories {
+	maven { url "https://maven.shedaniel.me/" }
+	maven { url "https://maven.latticg.com/" }
+	maven { url "https://maven.seedfinding.com/" }
+	maven { url "https://maven-snapshots.seedfinding.com/" }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+
+	api("me.shedaniel.cloth:cloth-config-fabric:${rootProject.cloth_config_version}") {
+		exclude(group: "net.fabricmc.fabric-api")
+	}
+	include("me.shedaniel.cloth:cloth-config-fabric:${rootProject.cloth_config_version}")
+
+	include api("com.seedfinding:mc_math:${seedfinding_math_version}") { transitive = false }
+	include api("com.seedfinding:mc_seed:${seedfinding_seed_version}") { transitive = false }
+	include api("com.seedfinding:mc_core:${seedfinding_core_version}") { transitive = false }
+	include api("com.seedfinding:mc_noise:${seedfinding_noise_version}") { transitive = false }
+	include api("com.seedfinding:mc_biome:${seedfinding_biome_version}") { transitive = false }
+	include api("com.seedfinding:mc_terrain:${seedfinding_terrain_version}") { transitive = false }
+	include api("com.seedfinding:mc_feature:${seedfinding_feature_version}") { transitive = false }
+	include api("com.seedfinding:mc_reversal:${seedfinding_reversal_version}") { transitive = false }
+	include api("com.seedfinding:latticg:${latticg_version}")
+}
+
+processResources {
+	def props = [version: project.version, loader_version: rootProject.loader_version]
+	inputs.properties props
+	filteringCharset "UTF-8"
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+	from("LICENSE") {
+		rename { "${it}_seedcrackerX" }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}

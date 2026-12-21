@@ -70,13 +70,23 @@ public final class Assistant {
 			   - Geht nur, wenn die Zutaten beschaffbar sind: Eisen-/Goldbarren muss man schmelzen, das kann der Bot nicht.
 			   - Ist seine Spitzhacke beim Abbauen kaputt oder zu schwach, craftet er automatisch eine neue.
 			4) Essen besorgen (Kühe, Schweine, Schafe, Hühner jagen): {"type":"food","count":6}
-			5) Stoppen: {"type":"stop"}
+			5) Seed der Welt herausfinden: {"type":"seed","minutes":30}
+			   - Der Bot läuft herum, bis der eingebaute SeedCrackerX genug Strukturen (Tempel, Hütten, Iglus, Schiffswracks,
+			     Außenposten, Trial Chambers, verlassene Lager ...), Dungeons und Biome gesehen hat, und knackt so den Seed.
+			   - Ist der Spieler selbst Host der Welt, kennt der Bot den Seed sofort.
+			   - Nennt der Spieler den Seed selbst ("der Seed ist 123"): {"type":"seed","value":123}
+			   - Mit bekanntem Seed weiß der Bot, wo Diamanten liegen (auch außerhalb der Sichtweite) und läuft beim
+			     Diamanten-Farmen direkt dorthin. Unten im Spielerzustand stehen dann die nächsten Diamant-Stellen.
+			6) Stoppen: {"type":"stop"}
 
 			Regeln:
 			- "fahr/farm/hol/sammle mehr Holz" heisst: Holz abbauen. "mehr Diamanten" heisst: Diamanterz abbauen.
 			- Mehrere Wünsche = mehrere Aufträge in sinnvoller Reihenfolge.
 			- Fehlt für ein Erz das nötige Werkzeug laut Inventar (Eisen braucht Stein-Spitzhacke, Gold/Diamant/Redstone/Smaragd
 			  brauchen Eisen-Spitzhacke, antiker Schutt Diamant-Spitzhacke), sag das im reply und plane trotzdem nur was möglich ist.
+			- "finde/knack den Seed", "welcher Seed ist das?" (wenn unbekannt) heisst: seed-Auftrag.
+			  Ist der Seed schon bekannt, nenne ihn einfach im reply. "Wo sind Diamanten?" beantwortest du mit den
+			  Diamant-Stellen aus dem Spielerzustand (falls vorhanden).
 			- Fragen ohne Auftrag (z.B. "was hab ich im Inventar?") beantwortest du nur im reply mit "tasks": [] und "replace": false.
 			- "crafte/bau mir X" heisst: craft-Auftrag mit der Item-ID von X.
 			- Unmögliches (schmelzen, bauen, gezielt Monster jagen) erklaerst du kurz im reply und gibst keine Aufträge dafür.
@@ -172,6 +182,14 @@ public final class Assistant {
 						int count = t.has("count") && !t.get("count").isJsonNull() ? t.get("count").getAsInt() : 6;
 						tasks.add(new Task.Hunt(Math.clamp(count, 1, 64), false));
 					}
+					case "seed" -> {
+						if (t.has("value") && !t.get("value").isJsonNull()) {
+							de.glowcube.groqbot.seed.SeedManager.INSTANCE.found(t.get("value").getAsLong(), "vom Spieler genannt");
+						} else {
+							int min = t.has("minutes") && !t.get("minutes").isJsonNull() ? t.get("minutes").getAsInt() : 30;
+							tasks.add(new Task.Seed(Math.clamp(min, 1, 120)));
+						}
+					}
 					case "stop" -> stop = true;
 					default -> ChatLog.error("Unbekannter Auftrag von Groq: " + type);
 				}
@@ -231,10 +249,39 @@ public final class Assistant {
 		Map<String, Integer> near = nearby(mc, pos);
 		sb.append("In der Nähe (Umkreis ~48 Blöcke, Anzahl Blöcke): ").append(near.isEmpty() ? "nichts Besonderes" : near.toString()).append('\n');
 
+		var seed = de.glowcube.groqbot.seed.SeedManager.INSTANCE.seed();
+		if (seed.isPresent()) {
+			sb.append("Seed der Welt: ").append(seed.getAsLong()).append(" (").append(de.glowcube.groqbot.seed.SeedManager.INSTANCE.source()).append(")\n");
+			if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+				sb.append("Nächste Diamant-Stellen laut Seed (x y z): ").append(nearestDiamonds(seed.getAsLong(), mc, pos)).append('\n');
+			}
+		} else {
+			sb.append("Seed der Welt: unbekannt (SeedCrackerX: ").append(de.glowcube.groqbot.seed.SeedManager.progress()).append(")\n");
+		}
+
 		List<String> q = Bot.INSTANCE.queuedLabels();
 		sb.append("Laufende Aufträge: ").append(q.isEmpty() ? "keine" : String.join("; ", q))
 				.append(" | Status: ").append(Bot.INSTANCE.statusLine());
 		return sb.toString();
+	}
+
+	private static String nearestDiamonds(long seed, Minecraft mc, BlockPos pos) {
+		List<BlockPos> all = new ArrayList<>();
+		int pcx = pos.getX() >> 4, pcz = pos.getZ() >> 4;
+		for (int cx = pcx - 4; cx <= pcx + 4; cx++) {
+			for (int cz = pcz - 4; cz <= pcz + 4; cz++) {
+				for (var s : de.glowcube.groqbot.seed.OrePredictor.diamonds(seed, cx, cz, mc.level.getMinY(), mc.level.getHeight())) {
+					if (s.pos().getY() <= -48) all.add(s.pos());
+				}
+			}
+		}
+		all.sort(java.util.Comparator.comparingDouble(b -> b.distSqr(pos)));
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < Math.min(5, all.size()); i++) {
+			if (i > 0) sb.append(", ");
+			sb.append(all.get(i).toShortString());
+		}
+		return sb.isEmpty() ? "keine in der Nähe" : sb.toString();
 	}
 
 	private static Map<String, Integer> nearby(Minecraft mc, BlockPos pos) {

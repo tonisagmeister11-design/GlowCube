@@ -6,10 +6,22 @@ base {
 	archivesName = "groqbot"
 }
 
+repositories {
+	// für SeedCrackerX (Unterprojekt seedcracker) und seine Bibliotheken
+	maven { url = "https://maven.shedaniel.me/" }
+	maven { url = "https://maven.latticg.com/" }
+	maven { url = "https://maven.seedfinding.com/" }
+	maven { url = "https://maven-snapshots.seedfinding.com/" }
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// SeedCrackerX, auf 26.4 portiert, steckt im GroqBot-Jar mit drin
+	implementation project(":seedcracker")
+	include project(":seedcracker")
 }
 
 processResources {
@@ -45,6 +57,7 @@ loom {
 	runs {
 		configureEach {
 			vmArg "-Dgroqbot.debug=true"
+			if (project.hasProperty("onlySeedTest")) vmArg "-Dgroqbot.onlySeedTest=true"
 		}
 	}
 }
