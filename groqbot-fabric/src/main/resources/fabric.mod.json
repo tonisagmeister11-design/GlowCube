@@ -1,0 +1,26 @@
+{
+	"schemaVersion": 1,
+	"id": "groqbot",
+	"version": "${version}",
+	"name": "GroqBot",
+	"description": "KI-Helfer mit Groq: Strg rechts drücken und sagen, was er farmen soll – Holz, Stein, Eisen, Diamanten …",
+	"authors": [
+		"GlowCube"
+	],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"de.glowcube.groqbot.GroqBotClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"mixins": [
+		"groqbot.mixins.json"
+	]
+}
