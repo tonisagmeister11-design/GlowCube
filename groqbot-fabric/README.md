@@ -12,7 +12,8 @@ hinlaufen, graben, abbauen, Drops einsammeln und craften.
 
 1. [Fabric Loader](https://fabricmc.net/use/installer/) für **Minecraft 26.4** installieren (Loader 0.20.1 oder neuer).
 2. [Fabric API](https://modrinth.com/mod/fabric-api) für 26.4 in den `mods`-Ordner legen.
-3. `dist/groqbot-1.0.0.jar` ebenfalls in den `mods`-Ordner legen.
+3. Die fertige Mod als ZIP von der [Download-Seite](https://claude.ai/artifact/8X4z1VTxhWEiPPuXj1fStT) laden, entpacken und
+   `groqbot-1.0.0.jar` ebenfalls in den `mods`-Ordner legen.
 4. Minecraft mit dem Fabric-Profil starten. Du brauchst **Java 25** (der Minecraft-Launcher bringt das mit).
 
 ## Benutzung
