@@ -1,3 +1,6 @@
+> **Neu:** [`grokbot-fabric/`](grokbot-fabric/README.md) – GrokBot, ein KI-Helfer-Mod für Minecraft 26.4 (Fabric):
+> Strg rechts drücken, „fahr mehr Holz“ schreiben, und der Bot farmt mit Grok (xAI) los.
+
 # AdminField – Mob-Verkleidung
 
 Erweitert das bestehende AdminField-Plugin um eine **Mob-Verkleidung**: Du oder ein
